@@ -542,12 +542,34 @@
     visualGravityAngle += (targetGravityAngle - visualGravityAngle) * Math.min(1, dt * 6.5);
     gravityBanner = Math.max(0, gravityBanner - dt);
 
-    // Cooling curve (slightly faster in Level 2 for extra challenge)
-    const baseCool = currentLevel === 2 ? 14 : 10;
-    const coolMult = currentLevel === 2 ? 0.032 : 0.025;
-    for (const f of furnaces) {
+    // Active cooling slag crusts (in Level 2, crusts emit periodic cooling pulses)
+    if (currentLevel === 2) {
+      for (const c of slagCrusts) {
+        c.activePulse = 0.5 + 0.5 * Math.sin(time * 2.8 + c.pulsePhase);
+      }
+    }
+
+    // Cooling curve (faster in Level 2 + gentle gravity-draft modifier across furnaces)
+    const baseCool = currentLevel === 2 ? 19 : 10;
+    const coolMult = currentLevel === 2 ? 0.042 : 0.025;
+    for (let i = 0; i < furnaces.length; i++) {
+      const f = furnaces[i];
       const aboveMin = f.temp - f.minTemp;
-      const coolRate = baseCool + aboveMin * coolMult;
+      let coolRate = baseCool + aboveMin * coolMult;
+
+      // In Level 2, nearby active cooling slag crusts draw extra heat away
+      if (currentLevel === 2) {
+        for (const c of slagCrusts) {
+          const dist = Math.abs(c.x + c.w / 2 - f.cx);
+          if (dist < 140) {
+            coolRate += (c.activePulse || 0.5) * 4.5;
+          }
+        }
+        // Gravity draft: the furnace aligned with current gravity stays insulated longer
+        const favored = (gravityStep === 1 && i === 0) || (gravityStep === 2 && i === 1) || (gravityStep === 3 && i === 2);
+        if (favored) coolRate *= 0.65;
+      }
+
       f.temp = Math.max(f.minTemp, f.temp - dt * coolRate);
       f.flash = Math.max(0, (f.flash || 0) - dt * 3.0);
     }
@@ -1072,6 +1094,18 @@
   function drawSlagCrust(c, time) {
     const pulse = 0.55 + Math.sin(time * 4.2 + c.pulsePhase) * 0.45;
     const cx = c.x + c.w / 2;
+
+    // Active cooling shimmer ring in Level 2
+    if (currentLevel === 2) {
+      const ap = c.activePulse || 0;
+      ctx.save();
+      ctx.strokeStyle = `rgba(104, 181, 232, ${0.22 + ap * 0.45})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, c.y + c.h * 0.65, c.w * 0.65 + ap * 18, Math.PI, 0, false);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Ground heat glow underneath crust
     const g = ctx.createRadialGradient(cx, c.y + c.h, 4, cx, c.y + c.h - 6, c.w * 0.95);
