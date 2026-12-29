@@ -12,6 +12,10 @@
   const levelBanner = document.getElementById("levelBanner");
   const levelTag = document.getElementById("levelTag");
   const levelGoal = document.getElementById("levelGoal");
+  const levelProgressFill = document.getElementById("levelProgressFill");
+  const victoryOverlay = document.getElementById("victoryOverlay");
+  const victoryTime = document.getElementById("victoryTime");
+  const victoryActions = document.getElementById("victoryActions");
   const levelReset = document.getElementById("levelReset");
 
   // Fixed logical world coordinates (16:9 single-screen layout)
@@ -168,6 +172,8 @@
   let targetGravityAngle = 0;
   let visualGravityAngle = 0;
   let actionCount = 0;
+  let totalActions = 0;
+  let levelTime = 0;
   let gravityBanner = 0;
   let levelComplete = false;
 
@@ -175,6 +181,8 @@
     levelComplete = false;
     pressure = 0;
     actionCount = 0;
+    totalActions = 0;
+    levelTime = 0;
     gravityStep = 0;
     targetGravityAngle = 0;
     visualGravityAngle = 0;
@@ -185,8 +193,9 @@
     furnaces[2].temp = 480;
     levelBanner.classList.remove("complete");
     levelTag.textContent = "LEVEL 1";
-    levelGoal.textContent = "Click a bellows to warm all 3 furnaces to the green zone (0/3)";
-    levelReset.classList.add("hidden");
+    levelGoal.textContent = "Heat all 3 linked furnaces to the green zone (0/3)";
+    levelProgressFill.style.width = "0%";
+    victoryOverlay.classList.add("hidden");
   });
 
   // Multiple furnace objects, each with its own temperature system (320°C - 1200°C)
@@ -321,6 +330,7 @@
 
     // Count action and rotate gravity 90° clockwise after every 5th action
     actionCount += 1;
+    totalActions += 1;
     if (actionCount >= 5) {
       actionCount = 0;
       gravityStep = (gravityStep + 1) % 4;
@@ -485,19 +495,25 @@
       f.flash = Math.max(0, (f.flash || 0) - dt * 3.0);
     }
 
-    // Track Level 1 objective: warm all 3 furnaces into the green safe range
+    // Track Level 1 objective: warm all 3 linked furnaces into the green safe range
     if (!levelComplete) {
+      levelTime += dt;
       const inSafeCount = furnaces.filter(
         (f) => f.temp >= SAFE_TEMP_MIN && f.temp <= SAFE_TEMP_MAX
       ).length;
+      const pctDone = Math.round((inSafeCount / furnaces.length) * 100);
+      levelProgressFill.style.width = `${pctDone}%`;
+
       if (inSafeCount === furnaces.length) {
         levelComplete = true;
         levelBanner.classList.add("complete");
         levelTag.textContent = "LEVEL 1 COMPLETE";
-        levelGoal.textContent = "All 3 furnaces balanced in the green zone!";
-        levelReset.classList.remove("hidden");
+        levelGoal.textContent = "All 3 linked furnaces heated into the safe zone!";
+        victoryTime.textContent = `${levelTime.toFixed(1)}s`;
+        victoryActions.textContent = `${totalActions}`;
+        victoryOverlay.classList.remove("hidden");
       } else {
-        levelGoal.textContent = `Click a bellows to warm all 3 furnaces to the green zone (${inSafeCount}/3)`;
+        levelGoal.textContent = `Heat all 3 linked furnaces to the green zone (${inSafeCount}/3)`;
       }
     }
 

@@ -46,8 +46,28 @@
       </div>
       <div class="level-banner" id="levelBanner">
         <span class="level-tag" id="levelTag">LEVEL 1</span>
-        <span class="level-goal" id="levelGoal">Click a bellows to warm all 3 furnaces to the green zone (0/3)</span>
-        <button class="level-reset hidden" id="levelReset" type="button">PLAY AGAIN</button>
+        <span class="level-goal" id="levelGoal">Heat all 3 linked furnaces to the green zone (0/3)</span>
+        <span class="level-progress-track">
+          <span class="level-progress-fill" id="levelProgressFill"></span>
+        </span>
+      </div>
+      <div class="victory-overlay hidden" id="victoryOverlay">
+        <div class="victory-card">
+          <div class="victory-eyebrow">LEVEL 1 COMPLETE</div>
+          <h2 class="victory-title">VICTORY!</h2>
+          <p class="victory-sub">All 3 linked furnaces heated into the safe zone.</p>
+          <div class="victory-stats">
+            <div class="stat">
+              <span class="stat-label">TIME</span>
+              <span class="stat-value" id="victoryTime">0s</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">ACTIONS</span>
+              <span class="stat-value" id="victoryActions">0</span>
+            </div>
+          </div>
+          <button class="victory-btn" id="levelReset" type="button">PLAY AGAIN</button>
+        </div>
       </div>
     </div>
   </main>

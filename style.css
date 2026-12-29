@@ -298,6 +298,109 @@ canvas {
   transform: translateY(-1px);
 }
 
+.level-progress-track {
+  width: clamp(64px, 10vw, 120px);
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.level-progress-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ff9a2e, #52d17a);
+  transition: width 0.2s ease;
+}
+
+.victory-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 12, 16, 0.68);
+  backdrop-filter: blur(8px);
+  z-index: 10;
+}
+
+.victory-card {
+  text-align: center;
+  padding: clamp(22px, 4vmin, 36px) clamp(28px, 5vmin, 48px);
+  border-radius: 16px;
+  background: rgba(20, 24, 32, 0.94);
+  border: 1px solid rgba(82, 209, 122, 0.55);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.65),
+    0 0 40px rgba(82, 209, 122, 0.16);
+}
+
+.victory-eyebrow {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #52d17a;
+  margin-bottom: 6px;
+}
+
+.victory-title {
+  font-size: clamp(28px, 5vmin, 44px);
+  letter-spacing: 0.06em;
+  color: #f8fafc;
+  margin-bottom: 8px;
+}
+
+.victory-sub {
+  font-size: clamp(12px, 1.8vmin, 14px);
+  color: #cbd5e1;
+  margin-bottom: 20px;
+}
+
+.victory-stats {
+  display: inline-flex;
+  gap: 24px;
+  margin-bottom: 22px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat-label {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: #94a3b8;
+}
+
+.stat-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 20px;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.victory-btn {
+  cursor: pointer;
+  border: none;
+  border-radius: 999px;
+  padding: 10px 26px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #0b1910;
+  background: linear-gradient(90deg, #52d17a, #86efac);
+  box-shadow: 0 8px 22px rgba(82, 209, 122, 0.35);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.victory-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 26px rgba(82, 209, 122, 0.45);
+}
+
 .hidden {
-  display: none;
+  display: none !important;
 }
