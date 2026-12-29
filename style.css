@@ -459,6 +459,127 @@ canvas {
   box-shadow: 0 12px 26px rgba(239, 68, 68, 0.48);
 }
 
+.menu-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 45%, rgba(28, 18, 14, 0.56) 0%, rgba(10, 12, 16, 0.82) 78%);
+  backdrop-filter: blur(6px);
+  z-index: 20;
+  padding: 16px;
+}
+
+.menu-card {
+  width: min(500px, 94%);
+  text-align: center;
+  padding: clamp(22px, 4vmin, 34px) clamp(20px, 4vmin, 34px);
+  border-radius: 18px;
+  background: rgba(16, 19, 26, 0.9);
+  border: 1px solid rgba(255, 168, 86, 0.4);
+  box-shadow:
+    0 28px 70px rgba(0, 0, 0, 0.72),
+    0 0 46px rgba(255, 120, 32, 0.16);
+}
+
+.menu-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #ffb15e;
+  margin-bottom: 6px;
+}
+
+.menu-title {
+  font-size: clamp(26px, 4.8vmin, 42px);
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  color: #fff7ed;
+  text-shadow: 0 0 24px rgba(255, 130, 38, 0.35);
+  margin-bottom: 8px;
+}
+
+.menu-sub {
+  font-size: clamp(12px, 1.7vmin, 14px);
+  color: #cbd5e1;
+  margin-bottom: 18px;
+}
+
+.menu-levels {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.level-chip {
+  cursor: pointer;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  transition: all 0.15s ease;
+}
+
+.level-chip:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.level-chip.active {
+  color: #1c1008;
+  background: linear-gradient(90deg, #ff9a2e, #ffd166);
+  border-color: #ffd166;
+}
+
+.menu-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.menu-start-btn {
+  color: #1a0f08;
+  background: linear-gradient(90deg, #ff852e, #ffd166);
+  box-shadow: 0 8px 24px rgba(255, 133, 46, 0.38);
+}
+
+.menu-start-btn:hover {
+  box-shadow: 0 12px 28px rgba(255, 133, 46, 0.5);
+}
+
+.menu-howto {
+  text-align: left;
+  background: rgba(10, 12, 16, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin: 0 auto 14px auto;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #cbd5e1;
+}
+
+.menu-howto ul {
+  padding-left: 16px;
+  display: grid;
+  gap: 4px;
+}
+
+.menu-howto strong {
+  color: #fde68a;
+}
+
+.menu-footer {
+  display: flex;
+  justify-content: center;
+}
+
 .hidden {
   display: none !important;
 }

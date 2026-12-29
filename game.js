@@ -24,6 +24,14 @@
   const gameOverReason = document.getElementById("gameOverReason");
   const restartBtn = document.getElementById("restartBtn");
   const soundToggle = document.getElementById("soundToggle");
+  const mainMenu = document.getElementById("mainMenu");
+  const startGameBtn = document.getElementById("startGameBtn");
+  const howToPlayBtn = document.getElementById("howToPlayBtn");
+  const howToPlayPanel = document.getElementById("howToPlayPanel");
+  const menuSoundToggle = document.getElementById("menuSoundToggle");
+  const levelChips = Array.from(document.querySelectorAll(".level-chip"));
+  let gameStarted = false;
+  let selectedMenuLevel = 1;
 
   // Zero-dependency Web Audio API sound system
   let audioCtx = null;
@@ -116,11 +124,40 @@
     });
   }
 
-  soundToggle.addEventListener("click", () => {
-    soundEnabled = !soundEnabled;
+  function updateSoundUI() {
     soundToggle.textContent = soundEnabled ? "🔊 ON" : "🔇 OFF";
     soundToggle.classList.toggle("muted", !soundEnabled);
+    menuSoundToggle.textContent = soundEnabled ? "🔊 SOUND: ON" : "🔇 SOUND: OFF";
+    menuSoundToggle.classList.toggle("muted", !soundEnabled);
+  }
+
+  function toggleSound() {
+    soundEnabled = !soundEnabled;
+    updateSoundUI();
     if (soundEnabled) playClickSound();
+  }
+
+  soundToggle.addEventListener("click", toggleSound);
+  menuSoundToggle.addEventListener("click", toggleSound);
+
+  levelChips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      playClickSound();
+      selectedMenuLevel = Number(chip.dataset.level) || 1;
+      levelChips.forEach((c) => c.classList.toggle("active", c === chip));
+    });
+  });
+
+  howToPlayBtn.addEventListener("click", () => {
+    playClickSound();
+    howToPlayPanel.classList.toggle("hidden");
+  });
+
+  startGameBtn.addEventListener("click", () => {
+    playClickSound();
+    gameStarted = true;
+    mainMenu.classList.add("hidden");
+    loadLevel(selectedMenuLevel);
   });
 
   // Fixed logical world coordinates (16:9 single-screen layout)
@@ -670,7 +707,7 @@
     const coolMult = currentLevel === 2 ? 0.042 : 0.025;
     for (let i = 0; i < furnaces.length; i++) {
       const f = furnaces[i];
-      if (!levelComplete && !gameOver) {
+      if (gameStarted && !levelComplete && !gameOver) {
         const aboveMin = f.temp - f.minTemp;
         let coolRate = baseCool + aboveMin * coolMult;
 
@@ -693,7 +730,7 @@
     }
 
     // Track current level objective & game-over detection (furnace too cold)
-    if (!levelComplete && !gameOver) {
+    if (gameStarted && !levelComplete && !gameOver) {
       const frozen = furnaces.find((f) => f.temp <= f.minTemp);
       if (frozen) {
         gameOver = true;

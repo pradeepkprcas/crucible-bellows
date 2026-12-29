@@ -85,6 +85,36 @@
           <button class="victory-btn gameover-btn" id="restartBtn" type="button">RESTART</button>
         </div>
       </div>
+      <div class="menu-overlay" id="mainMenu">
+        <div class="menu-card">
+          <div class="menu-eyebrow">2D FOUNDRY PUZZLE</div>
+          <h1 class="menu-title">CRUCIBLE BELLOWS</h1>
+          <p class="menu-sub">Pump the air bladders, balance the furnaces, and master shifting gravity.</p>
+
+          <div class="menu-levels" role="group" aria-label="Select level">
+            <button class="level-chip active" data-level="1" type="button">LEVEL 1 · First Heat</button>
+            <button class="level-chip" data-level="2" type="button">LEVEL 2 · Cross-Draft</button>
+          </div>
+
+          <div class="menu-actions">
+            <button class="victory-btn menu-start-btn" id="startGameBtn" type="button">START GAME</button>
+            <button class="victory-btn secondary" id="howToPlayBtn" type="button">HOW TO PLAY</button>
+          </div>
+
+          <div class="menu-howto hidden" id="howToPlayPanel">
+            <ul>
+              <li><strong>WASD / Arrows</strong> — Move &amp; jump around the factory and furnace floor.</li>
+              <li><strong>Click Bellows / E</strong> — Compress air bladders to heat linked furnaces.</li>
+              <li><strong>Safe Zone (650–1050°C)</strong> — Balance all 3 furnaces in green to win.</li>
+              <li><strong>Gravity Shift</strong> — Every 5th action rotates gravity 90° clockwise.</li>
+            </ul>
+          </div>
+
+          <div class="menu-footer">
+            <button class="pill sound-btn" id="menuSoundToggle" type="button">🔊 SOUND: ON</button>
+          </div>
+        </div>
+      </div>
     </div>
   </main>
   <script src="game.js"></script>
