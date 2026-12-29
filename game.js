@@ -36,11 +36,56 @@
     { x: 1094, y: WORLD.floorY - 38, w: 44, h: 38, pulsePhase: 3.2, warned: false },
   ];
 
-  // Elevated iron catwalks / platforms
+  // Elevated iron catwalks / platforms (plus workbench top)
   const platforms = [
     { x: 96, y: 452, w: 280, h: 18 },
     { x: 420, y: 378, w: 210, h: 18 },
+    { x: 72, y: WORLD.floorY - 68, w: 170, h: 14, isProp: true }, // Workbench top
   ];
+
+  // Solid ground prop hitboxes (prevents unwanted overlapping)
+  const solidProps = [
+    { x: 369, y: WORLD.floorY - 60, w: 66, h: 60 }, // Anvil block
+    { x: 520, y: WORLD.floorY - 29, w: 92, h: 29 }, // Ingot stack
+  ];
+
+  function aabbOverlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  function triggerSlagInteraction(crust) {
+    if (player.slagCooldown > 0) return;
+    player.slagCooldown = 0.55;
+    player.hitFlash = 1;
+    // Gentle recoil away from the slag crust
+    const pCx = player.x + player.w / 2;
+    const cCx = crust.x + crust.w / 2;
+    player.vx = (pCx < cCx ? -1 : 1) * 180;
+    player.vy = -240;
+    player.grounded = false;
+    pointer.targetX = null;
+
+    // Sizzle spark burst
+    for (let i = 0; i < 8; i++) {
+      slagDrops.push({
+        x: cCx + (Math.random() - 0.5) * crust.w * 0.7,
+        y: crust.y + 8,
+        vx: (Math.random() - 0.5) * 170,
+        vy: -(90 + Math.random() * 140),
+        r: 2 + Math.random() * 2.5,
+        life: 0,
+        maxLife: 0.45 + Math.random() * 0.35,
+      });
+    }
+    heatPopups.push({
+      x: cCx,
+      y: crust.y - 26,
+      text: "HOT SLAG!",
+      color: "#ff7a45",
+      life: 0,
+      maxLife: 0.7,
+    });
+  }
 
   // Player state
   const player = {
@@ -59,6 +104,8 @@
     walkCycle: 0,
     squashX: 1,
     squashY: 1,
+    hitFlash: 0,
+    slagCooldown: 0,
   };
 
   // Rising embers inside the furnace area
@@ -484,7 +531,11 @@
       if (player.vy < 0) player.vy = 0;
     }
 
-    // One-way platform & slag crust top collisions
+    // Cool player slag-contact timers
+    player.hitFlash = Math.max(0, player.hitFlash - dt * 3.5);
+    player.slagCooldown = Math.max(0, player.slagCooldown - dt);
+
+    // One-way platform collisions
     const wasGrounded = player.grounded;
     player.grounded = false;
     const bottom = player.y + player.h;
@@ -501,30 +552,50 @@
       }
     }
 
-    // Slag crust obstacle collisions (blocks ground paths; player can jump over)
+    // Solid ground props (minimum-translation-axis separation for smooth sliding)
+    for (const box of solidProps) {
+      if (!aabbOverlap(player, box)) continue;
+      if (prevBottom <= box.y + 10 && player.vy >= 0) {
+        player.y = box.y - player.h;
+        player.vy = 0;
+        player.grounded = true;
+      } else {
+        const overlapLeft = player.x + player.w - box.x;
+        const overlapRight = box.x + box.w - player.x;
+        if (overlapLeft < overlapRight) {
+          player.x = box.x - player.w;
+        } else {
+          player.x = box.x + box.w;
+        }
+        player.vx = 0;
+      }
+    }
+
+    // Slag crust obstacle collisions + heat interaction
     for (const c of slagCrusts) {
       const playerCxNow = player.x + player.w / 2;
       const crustCx = c.x + c.w / 2;
       c.warned = Math.abs(playerCxNow - crustCx) < 95 && Math.abs(player.y + player.h - WORLD.floorY) < 90;
 
-      const overlapsX = player.x + player.w > c.x + 4 && player.x < c.x + c.w - 4;
-      const overlapsY = player.y + player.h > c.y + 6 && player.y < c.y + c.h;
+      const hitbox = { x: c.x + 3, y: c.y + 4, w: c.w - 6, h: c.h - 4 };
+      if (!aabbOverlap(player, hitbox)) continue;
 
-      if (overlapsX && prevBottom <= c.y + 10 && player.vy >= 0 && player.y + player.h >= c.y) {
-        // Land on top of crust
-        player.y = c.y - player.h;
+      if (prevBottom <= hitbox.y + 10 && player.vy >= 0) {
+        player.y = hitbox.y - player.h;
         player.vy = 0;
         player.grounded = true;
-      } else if (overlapsX && overlapsY) {
-        // Block horizontal path
-        if (playerCxNow < crustCx) {
-          player.x = c.x - player.w + 4;
+      } else {
+        const overlapLeft = player.x + player.w - hitbox.x;
+        const overlapRight = hitbox.x + hitbox.w - player.x;
+        if (overlapLeft < overlapRight) {
+          player.x = hitbox.x - player.w;
         } else {
-          player.x = c.x + c.w - 4;
+          player.x = hitbox.x + hitbox.w;
         }
         player.vx = 0;
         pointer.targetX = null;
       }
+      triggerSlagInteraction(c);
     }
 
     // Main floor collision
@@ -693,6 +764,7 @@
 
     // Elevated iron catwalks on the Factory Floor
     for (const p of platforms) {
+      if (p.isProp) continue;
       ctx.fillStyle = "#1d222b";
       ctx.fillRect(p.x + 18, p.y + p.h, 10, WORLD.floorY - (p.y + p.h));
       ctx.fillRect(p.x + p.w - 28, p.y + p.h, 10, WORLD.floorY - (p.y + p.h));
@@ -1267,6 +1339,17 @@
     ctx.beginPath();
     ctx.ellipse(cx, Math.min(WORLD.floorY, bottomY + 2), 24 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    // Contact flash when touching a hot slag crust
+    if (player.hitFlash > 0.05) {
+      ctx.save();
+      ctx.globalAlpha = player.hitFlash * 0.45;
+      ctx.fillStyle = "#ff5c38";
+      ctx.beginPath();
+      ctx.arc(cx, bottomY - player.h / 2, 34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     ctx.save();
     ctx.translate(cx, bottomY);
