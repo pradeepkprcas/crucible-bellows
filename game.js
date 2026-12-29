@@ -122,7 +122,7 @@
   }));
 
   // Input state (keyboard + mouse/pointer)
-  const keys = { left: false, right: false, jump: false };
+  const keys = { left: false, right: false, jump: false, down: false };
   const pointer = {
     x: 0,
     y: 0,
@@ -132,6 +132,7 @@
     hoverBellows: false,
   };
   let jumpBuffer = 0;
+  let coyoteTimer = 0;
   let currentZone = "factory";
   let furnaceHeat = 0.55; // Driven by pumping the air bladders
   let pressure = 0; // 0..100 overall bellows pressure level
@@ -347,6 +348,8 @@
       keys.left = isDown;
     } else if (code === "ArrowRight" || code === "KeyD") {
       keys.right = isDown;
+    } else if (code === "ArrowDown" || code === "KeyS") {
+      keys.down = isDown;
     } else if (code === "Space" || code === "ArrowUp" || code === "KeyW") {
       if (isDown && !keys.jump) jumpBuffer = 0.12;
       keys.jump = isDown;
@@ -502,19 +505,26 @@
       pointer.targetAlpha = Math.max(0, pointer.targetAlpha - dt * 2.5);
     }
 
-    // Jump buffer
+    // Coyote time & jump buffer for responsive jumping
+    if (player.grounded) {
+      coyoteTimer = 0.1;
+    } else {
+      coyoteTimer = Math.max(0, coyoteTimer - dt);
+    }
     if (jumpBuffer > 0) jumpBuffer -= dt;
-    if (jumpBuffer > 0 && player.grounded) {
+    if (jumpBuffer > 0 && coyoteTimer > 0) {
       player.vy = -player.jumpForce;
       player.grounded = false;
       jumpBuffer = 0;
+      coyoteTimer = 0;
       player.squashX = 0.84;
       player.squashY = 1.18;
     }
 
-    // Gravity & integration
+    // Gravity & fast-fall (S / Down)
     const prevBottom = player.y + player.h;
-    player.vy += WORLD.gravity * dt;
+    const gravityMult = keys.down && !player.grounded ? 1.55 : 1;
+    player.vy += WORLD.gravity * gravityMult * dt;
     player.x += player.vx * dt;
     player.y += player.vy * dt;
 
