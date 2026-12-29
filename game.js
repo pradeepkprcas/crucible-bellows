@@ -82,7 +82,7 @@
   let furnaceHeat = 0.55; // Driven by pumping the air bladders
   let pressure = 0; // 0..100 overall bellows pressure level
 
-  // Multiple furnace objects, each with its own temperature system (250°C - 1200°C)
+  // Multiple furnace objects, each with its own temperature system (320°C - 1200°C)
   const furnaces = [
     {
       id: "F1",
@@ -91,8 +91,8 @@
       width: 144,
       height: 225,
       archR: 48,
-      temp: 420,
-      minTemp: 250,
+      temp: 520,
+      minTemp: 320,
       maxTemp: 1200,
     },
     {
@@ -102,8 +102,8 @@
       width: 240,
       height: 315,
       archR: 78,
-      temp: 640,
-      minTemp: 250,
+      temp: 740,
+      minTemp: 320,
       maxTemp: 1200,
     },
     {
@@ -113,8 +113,8 @@
       width: 132,
       height: 205,
       archR: 42,
-      temp: 380,
-      minTemp: 250,
+      temp: 480,
+      minTemp: 320,
       maxTemp: 1200,
     },
   ];
@@ -353,9 +353,11 @@
   });
 
   function update(dt, time) {
-    // Cool each furnace gradually toward its ambient baseline & decay flash
+    // Cool each furnace over time (faster when hotter) and clamp at minTemp so it never freezes
     for (const f of furnaces) {
-      f.temp = Math.max(f.minTemp, f.temp - dt * 28);
+      const aboveMin = f.temp - f.minTemp;
+      const coolRate = 18 + aboveMin * 0.045;
+      f.temp = Math.max(f.minTemp, f.temp - dt * coolRate);
       f.flash = Math.max(0, (f.flash || 0) - dt * 3.0);
     }
 
@@ -974,8 +976,8 @@
     ctx.closePath();
     ctx.fill();
 
-    // 3. Furnace body
-    ctx.fillStyle = "#291c18";
+    // 3. Furnace body with cooling-to-heated color shift
+    ctx.fillStyle = f.temp <= 420 ? "#202733" : "#291c18";
     ctx.beginPath();
     ctx.moveTo(cx - hw * 0.92, topY);
     ctx.lineTo(cx + hw * 0.92, topY);
@@ -984,8 +986,18 @@
     ctx.closePath();
     ctx.fill();
 
-    // Heat-tinted rim when hot
-    if (norm > 0.35) {
+    // Cool slate tint when near minimum, warm amber tint when heated
+    if (f.temp <= 450) {
+      const coldAmt = Math.min(1, (450 - f.temp) / 130);
+      ctx.fillStyle = `rgba(92, 148, 214, ${coldAmt * 0.22})`;
+      ctx.beginPath();
+      ctx.moveTo(cx - hw * 0.92, topY);
+      ctx.lineTo(cx + hw * 0.92, topY);
+      ctx.lineTo(cx + hw * 1.06, baseY);
+      ctx.lineTo(cx - hw * 1.06, baseY);
+      ctx.closePath();
+      ctx.fill();
+    } else if (norm > 0.35) {
       ctx.fillStyle = `rgba(255, 118, 36, ${(norm - 0.35) * 0.22})`;
       ctx.beginPath();
       ctx.moveTo(cx - hw * 0.92, topY);
@@ -1061,8 +1073,9 @@
     const fillH = Math.max(4, Math.round((gaugeH - 6) * norm));
     const inSafe = f.temp >= SAFE_TEMP_MIN && f.temp <= SAFE_TEMP_MAX;
     const isHot = f.temp > SAFE_TEMP_MAX;
-    const badgeColor = isHot ? "#ff5c5c" : inSafe ? "#52d17a" : getHeatColor(norm);
-    ctx.fillStyle = isHot ? "#ff5c5c" : getHeatColor(norm);
+    const isCold = f.temp <= 420;
+    const badgeColor = isHot ? "#ff5c5c" : inSafe ? "#52d17a" : isCold ? "#68b5e8" : getHeatColor(norm);
+    ctx.fillStyle = isHot ? "#ff5c5c" : isCold ? "#68b5e8" : getHeatColor(norm);
     roundRect(gx + 3, gy + gaugeH - 3 - fillH, gaugeW - 6, fillH, 3);
 
     // Safe range ticks (green bracket along right edge of gauge)
@@ -1089,7 +1102,7 @@
     }
 
     // 6. Numeric temperature badge above furnace hood
-    const tempText = isHot ? `${Math.round(f.temp)}°C!` : `${Math.round(f.temp)}°C`;
+    const tempText = isHot ? `${Math.round(f.temp)}°C!` : isCold ? `${Math.round(f.temp)}°C LOW` : `${Math.round(f.temp)}°C`;
     ctx.font = "700 11px ui-monospace, SFMono-Regular, Menlo, monospace";
     const tw = ctx.measureText(tempText).width;
     const bx = cx - (tw + 14) / 2;
