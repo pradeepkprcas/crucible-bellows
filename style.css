@@ -241,6 +241,24 @@ canvas {
   }
 }
 
+.sound-btn {
+  pointer-events: auto;
+  cursor: pointer;
+  color: var(--text);
+  font-weight: 700;
+  border-color: rgba(255, 255, 255, 0.22);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.sound-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.sound-btn.muted {
+  color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
 .level-banner {
   position: absolute;
   left: 50%;

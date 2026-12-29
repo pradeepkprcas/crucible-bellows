@@ -23,6 +23,105 @@
   const gameOverOverlay = document.getElementById("gameOverOverlay");
   const gameOverReason = document.getElementById("gameOverReason");
   const restartBtn = document.getElementById("restartBtn");
+  const soundToggle = document.getElementById("soundToggle");
+
+  // Zero-dependency Web Audio API sound system
+  let audioCtx = null;
+  let soundEnabled = true;
+
+  function ensureAudio() {
+    if (!soundEnabled) return null;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playClickSound() {
+    const ctxA = ensureAudio();
+    if (!ctxA) return;
+    const now = ctxA.currentTime;
+    const osc = ctxA.createOscillator();
+    const gain = ctxA.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(280, now + 0.06);
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+    osc.connect(gain).connect(ctxA.destination);
+    osc.start(now);
+    osc.stop(now + 0.08);
+  }
+
+  function playBellowsAndFurnaceSound() {
+    const ctxA = ensureAudio();
+    if (!ctxA) return;
+    const now = ctxA.currentTime;
+
+    // 1. Air bellows whoosh (filtered noise)
+    const bufferSize = Math.floor(ctxA.sampleRate * 0.22);
+    const buffer = ctxA.createBuffer(1, bufferSize, ctxA.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+    }
+    const noise = ctxA.createBufferSource();
+    noise.buffer = buffer;
+    const filter = ctxA.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(620, now);
+    filter.frequency.exponentialRampToValueAtTime(1400, now + 0.18);
+    filter.Q.value = 1.4;
+    const nGain = ctxA.createGain();
+    nGain.gain.setValueAtTime(0.14, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    noise.connect(filter).connect(nGain).connect(ctxA.destination);
+    noise.start(now);
+
+    // 2. Warm furnace ignition thump
+    const osc = ctxA.createOscillator();
+    const oGain = ctxA.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(135, now);
+    osc.frequency.exponentialRampToValueAtTime(62, now + 0.18);
+    oGain.gain.setValueAtTime(0.12, now);
+    oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    osc.connect(oGain).connect(ctxA.destination);
+    osc.start(now);
+    osc.stop(now + 0.22);
+  }
+
+  function playVictorySound() {
+    const ctxA = ensureAudio();
+    if (!ctxA) return;
+    const now = ctxA.currentTime;
+    const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
+    notes.forEach((freq, i) => {
+      const start = now + i * 0.11;
+      const osc = ctxA.createOscillator();
+      const gain = ctxA.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.12, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.36);
+      osc.connect(gain).connect(ctxA.destination);
+      osc.start(start);
+      osc.stop(start + 0.38);
+    });
+  }
+
+  soundToggle.addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    soundToggle.textContent = soundEnabled ? "🔊 ON" : "🔇 OFF";
+    soundToggle.classList.toggle("muted", !soundEnabled);
+    if (soundEnabled) playClickSound();
+  });
 
   // Fixed logical world coordinates (16:9 single-screen layout)
   const WORLD = {
@@ -238,9 +337,18 @@
     }
   }
 
-  levelReset.addEventListener("click", () => loadLevel(currentLevel));
-  nextLevelBtn.addEventListener("click", () => loadLevel(currentLevel === 1 ? 2 : 1));
-  restartBtn.addEventListener("click", () => loadLevel(currentLevel));
+  levelReset.addEventListener("click", () => {
+    playClickSound();
+    loadLevel(currentLevel);
+  });
+  nextLevelBtn.addEventListener("click", () => {
+    playClickSound();
+    loadLevel(currentLevel === 1 ? 2 : 1);
+  });
+  restartBtn.addEventListener("click", () => {
+    playClickSound();
+    loadLevel(currentLevel);
+  });
 
   // Multiple furnace objects, each with its own temperature system (320°C - 1200°C)
   const furnaces = [
@@ -366,6 +474,7 @@
   }
 
   function pumpBladder(b) {
+    playBellowsAndFurnaceSound();
     b.pump = 1;
     b.inflation = 0.25;
     b.pulse = 0.01;
@@ -612,6 +721,7 @@
           victoryTime.textContent = `${levelTime.toFixed(1)}s`;
           victoryActions.textContent = `${totalActions}`;
           victoryOverlay.classList.remove("hidden");
+          playVictorySound();
         } else {
           levelGoal.textContent =
             currentLevel === 1
