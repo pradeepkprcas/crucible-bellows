@@ -180,9 +180,13 @@
     },
   ];
 
-  // Molten slag droplets & air puff particles
+  // Molten slag droplets, air puffs, and floating heat feedback popups
   const slagDrops = [];
   const airPuffs = [];
+  const heatPopups = [];
+
+  const SAFE_TEMP_MIN = 650;
+  const SAFE_TEMP_MAX = 1050;
 
   function toWorldCoords(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
@@ -211,7 +215,18 @@
     // Heat up the connected furnace directly (+165°C) with a small splash to others
     const targetFurnace = furnaces[b.furnaceIndex];
     if (targetFurnace) {
+      const prevTemp = targetFurnace.temp;
       targetFurnace.temp = Math.min(targetFurnace.maxTemp, targetFurnace.temp + 165);
+      targetFurnace.flash = 1;
+      const gained = Math.round(targetFurnace.temp - prevTemp);
+      heatPopups.push({
+        x: targetFurnace.cx,
+        y: WORLD.floorY - targetFurnace.height - 34,
+        text: gained > 0 ? `+${gained}°C` : "MAX",
+        color: targetFurnace.temp > SAFE_TEMP_MAX ? "#ff6b6b" : "#ffe066",
+        life: 0,
+        maxLife: 0.95,
+      });
     }
     for (let i = 0; i < furnaces.length; i++) {
       if (i !== b.furnaceIndex) {
@@ -338,9 +353,18 @@
   });
 
   function update(dt, time) {
-    // Cool each furnace gradually toward its ambient baseline
+    // Cool each furnace gradually toward its ambient baseline & decay flash
     for (const f of furnaces) {
       f.temp = Math.max(f.minTemp, f.temp - dt * 28);
+      f.flash = Math.max(0, (f.flash || 0) - dt * 3.0);
+    }
+
+    // Floating heat popups
+    for (let i = heatPopups.length - 1; i >= 0; i--) {
+      const hp = heatPopups[i];
+      hp.life += dt;
+      hp.y -= dt * 36;
+      if (hp.life >= hp.maxLife) heatPopups.splice(i, 1);
     }
 
     // Cool furnace slowly toward baseline
@@ -1027,7 +1051,7 @@
     ctx.lineTo(cx + f.archR, baseY - 24);
     ctx.stroke();
 
-    // 5. Visual temperature gauge on furnace body
+    // 5. Visual temperature gauge on furnace body with safe-range bracket
     const gaugeW = 14;
     const gaugeH = Math.min(62, f.height * 0.28);
     const gx = cx + hw - 26;
@@ -1035,21 +1059,47 @@
     ctx.fillStyle = "#161211";
     roundRect(gx, gy, gaugeW, gaugeH, 5);
     const fillH = Math.max(4, Math.round((gaugeH - 6) * norm));
-    ctx.fillStyle = getHeatColor(norm);
+    const inSafe = f.temp >= SAFE_TEMP_MIN && f.temp <= SAFE_TEMP_MAX;
+    const isHot = f.temp > SAFE_TEMP_MAX;
+    const badgeColor = isHot ? "#ff5c5c" : inSafe ? "#52d17a" : getHeatColor(norm);
+    ctx.fillStyle = isHot ? "#ff5c5c" : getHeatColor(norm);
     roundRect(gx + 3, gy + gaugeH - 3 - fillH, gaugeW - 6, fillH, 3);
 
+    // Safe range ticks (green bracket along right edge of gauge)
+    const safeMinY = gy + gaugeH - 3 - Math.round((gaugeH - 6) * ((SAFE_TEMP_MIN - f.minTemp) / (f.maxTemp - f.minTemp)));
+    const safeMaxY = gy + gaugeH - 3 - Math.round((gaugeH - 6) * ((SAFE_TEMP_MAX - f.minTemp) / (f.maxTemp - f.minTemp)));
+    ctx.strokeStyle = "#52d17a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(gx + gaugeW + 2, safeMaxY);
+    ctx.lineTo(gx + gaugeW + 5, safeMaxY);
+    ctx.lineTo(gx + gaugeW + 5, safeMinY);
+    ctx.lineTo(gx + gaugeW + 2, safeMinY);
+    ctx.stroke();
+
+    // Heat increase flash ring when bellows transfers heat
+    if (f.flash > 0.02) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 224, 102, ${f.flash * 0.85})`;
+      ctx.lineWidth = 3 + f.flash * 4;
+      ctx.beginPath();
+      ctx.arc(cx, archCenterY, f.archR + 10 + (1 - f.flash) * 18, Math.PI, 0, false);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // 6. Numeric temperature badge above furnace hood
-    const tempText = `${Math.round(f.temp)}°C`;
+    const tempText = isHot ? `${Math.round(f.temp)}°C!` : `${Math.round(f.temp)}°C`;
     ctx.font = "700 11px ui-monospace, SFMono-Regular, Menlo, monospace";
     const tw = ctx.measureText(tempText).width;
     const bx = cx - (tw + 14) / 2;
     const by = topY - 26;
-    ctx.fillStyle = "rgba(12, 14, 18, 0.82)";
+    ctx.fillStyle = "rgba(12, 14, 18, 0.84)";
     roundRect(bx, by, tw + 14, 20, 6);
-    ctx.strokeStyle = getHeatColor(norm);
-    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = badgeColor;
+    ctx.lineWidth = 1.4;
     ctx.strokeRect(bx + 0.5, by + 0.5, tw + 13, 19);
-    ctx.fillStyle = getHeatColor(norm);
+    ctx.fillStyle = badgeColor;
     ctx.textAlign = "center";
     ctx.fillText(tempText, cx, by + 14);
     ctx.textAlign = "left";
@@ -1080,6 +1130,18 @@
       ctx.beginPath();
       ctx.arc(e.x, e.y, e.size, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Floating +°C heat transfer popups
+    for (const hp of heatPopups) {
+      const alpha = Math.max(0, 1 - hp.life / hp.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = "700 13px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = hp.color;
+      ctx.fillText(hp.text, hp.x, hp.y);
+      ctx.restore();
     }
   }
 
