@@ -76,9 +76,69 @@
   };
   let jumpBuffer = 0;
   let currentZone = "factory";
-  let bellowsBoost = 0;
+  let furnaceHeat = 0.55; // Driven by pumping the air bladders
 
-  const BELLOWS_BOX = { x: 760, y: WORLD.floorY - 82, w: 146, h: 82 };
+  // Interactive air bladder objects connected to molten-slag bellows mechanisms
+  const bladders = [
+    {
+      id: "A",
+      label: "PRIMARY",
+      x: 735,
+      y: WORLD.floorY - 68,
+      w: 112,
+      h: 68,
+      nozzleX: 847,
+      nozzleY: WORLD.floorY - 46,
+      targetX: 902,
+      targetY: WORLD.floorY - 46,
+      phase: 0,
+      inflation: 0.72,
+      pump: 0,
+      pulse: 0, // 0..1 traveling heat pulse along slag conduit
+      hovered: false,
+      nearPlayer: false,
+    },
+    {
+      id: "B",
+      label: "UPPER",
+      x: 718,
+      y: WORLD.floorY - 196,
+      w: 96,
+      h: 58,
+      nozzleX: 814,
+      nozzleY: WORLD.floorY - 166,
+      targetX: 906,
+      targetY: WORLD.floorY - 140,
+      phase: 1.8,
+      inflation: 0.65,
+      pump: 0,
+      pulse: 0,
+      hovered: false,
+      nearPlayer: false,
+    },
+    {
+      id: "C",
+      label: "SLAG",
+      x: 1128,
+      y: WORLD.floorY - 64,
+      w: 96,
+      h: 64,
+      nozzleX: 1128,
+      nozzleY: WORLD.floorY - 44,
+      targetX: 1090,
+      targetY: WORLD.floorY - 44,
+      phase: 3.1,
+      inflation: 0.7,
+      pump: 0,
+      pulse: 0,
+      hovered: false,
+      nearPlayer: false,
+    },
+  ];
+
+  // Molten slag droplets & air puff particles
+  const slagDrops = [];
+  const airPuffs = [];
 
   function toWorldCoords(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
@@ -88,26 +148,58 @@
     };
   }
 
-  function isInsideBellows(wx, wy) {
-    return (
-      wx >= BELLOWS_BOX.x &&
-      wx <= BELLOWS_BOX.x + BELLOWS_BOX.w &&
-      wy >= BELLOWS_BOX.y &&
-      wy <= BELLOWS_BOX.y + BELLOWS_BOX.h
-    );
+  function findBladderAt(wx, wy) {
+    for (const b of bladders) {
+      if (wx >= b.x - 10 && wx <= b.x + b.w + 10 && wy >= b.y - 14 && wy <= b.y + b.h + 6) {
+        return b;
+      }
+    }
+    return null;
   }
 
-  function pumpBellows() {
-    bellowsBoost = 1;
-    for (let i = 0; i < 14; i++) {
+  function pumpBladder(b) {
+    b.pump = 1;
+    b.inflation = 0.25;
+    b.pulse = 0.01;
+    furnaceHeat = Math.min(1, furnaceHeat + 0.16);
+
+    // Spawn air puff at nozzle
+    const dir = b.targetX >= b.nozzleX ? 1 : -1;
+    for (let i = 0; i < 6; i++) {
+      airPuffs.push({
+        x: b.nozzleX,
+        y: b.nozzleY + (Math.random() - 0.5) * 10,
+        vx: dir * (70 + Math.random() * 90),
+        vy: (Math.random() - 0.5) * 28,
+        r: 4 + Math.random() * 6,
+        life: 0,
+        maxLife: 0.35 + Math.random() * 0.25,
+      });
+    }
+
+    // Spawn molten slag droplets from the furnace mouth
+    for (let i = 0; i < 9; i++) {
+      slagDrops.push({
+        x: 960 + Math.random() * 90,
+        y: WORLD.floorY - 46,
+        vx: (Math.random() - 0.5) * 190,
+        vy: -(160 + Math.random() * 210),
+        r: 2.5 + Math.random() * 3.5,
+        life: 0,
+        maxLife: 0.75 + Math.random() * 0.65,
+      });
+    }
+
+    // Burst of rising embers
+    for (let i = 0; i < 10; i++) {
       const e = createEmber(false);
       e.vy *= 1.45;
-      e.vx += (Math.random() - 0.5) * 80;
+      e.vx += (Math.random() - 0.5) * 90;
       e.life = 0;
       embers.push(e);
     }
-    if (embers.length > 90) {
-      embers.splice(0, embers.length - 90);
+    if (embers.length > 96) {
+      embers.splice(0, embers.length - 96);
     }
   }
 
@@ -133,6 +225,9 @@
       if (isDown && !keys.jump) jumpBuffer = 0.12;
       keys.jump = isDown;
       e.preventDefault();
+    } else if (isDown && (code === "KeyE" || code === "KeyF")) {
+      const near = bladders.find((b) => b.nearPlayer);
+      if (near) pumpBladder(near);
     }
   }
 
@@ -144,9 +239,11 @@
     const p = toWorldCoords(e.clientX, e.clientY);
     pointer.x = p.x;
     pointer.y = p.y;
-    pointer.hoverBellows = isInsideBellows(p.x, p.y);
-    canvas.style.cursor = pointer.hoverBellows ? "pointer" : "crosshair";
-    if (pointer.down) {
+    const hit = findBladderAt(p.x, p.y);
+    for (const b of bladders) b.hovered = b === hit;
+    pointer.hoverBellows = Boolean(hit);
+    canvas.style.cursor = hit ? "pointer" : "crosshair";
+    if (pointer.down && !hit) {
       pointer.targetX = Math.max(48, Math.min(WORLD.width - 48, p.x));
       pointer.targetAlpha = 1;
     }
@@ -157,10 +254,13 @@
     pointer.x = p.x;
     pointer.y = p.y;
     pointer.down = true;
-    pointer.hoverBellows = isInsideBellows(p.x, p.y);
+    const hit = findBladderAt(p.x, p.y);
+    for (const b of bladders) b.hovered = b === hit;
+    pointer.hoverBellows = Boolean(hit);
 
-    if (pointer.hoverBellows) {
-      pumpBellows();
+    if (hit) {
+      pumpBladder(hit);
+      return;
     }
 
     pointer.targetX = Math.max(48, Math.min(WORLD.width - 48, p.x));
@@ -181,8 +281,48 @@
   });
 
   function update(dt, time) {
-    // Decay bellows pump boost
-    bellowsBoost = Math.max(0, bellowsBoost - dt * 2.2);
+    // Cool furnace slowly toward baseline
+    furnaceHeat = Math.max(0.32, furnaceHeat - dt * 0.045);
+
+    // Update air bladders & slag bellows mechanisms
+    const playerCx = player.x + player.w / 2;
+    const playerCy = player.y + player.h / 2;
+    for (const b of bladders) {
+      b.pump = Math.max(0, b.pump - dt * 2.4);
+      b.inflation = Math.min(1, b.inflation + dt * 0.55);
+      if (b.pulse > 0) {
+        b.pulse += dt * 1.9;
+        if (b.pulse >= 1) b.pulse = 0;
+      }
+      const bx = b.x + b.w / 2;
+      const by = b.y + b.h / 2;
+      b.nearPlayer = Math.hypot(playerCx - bx, playerCy - by) < 115;
+    }
+
+    // Update air puff particles
+    for (let i = airPuffs.length - 1; i >= 0; i--) {
+      const p = airPuffs[i];
+      p.life += dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.r += dt * 14;
+      if (p.life >= p.maxLife) airPuffs.splice(i, 1);
+    }
+
+    // Update molten slag droplets
+    for (let i = slagDrops.length - 1; i >= 0; i--) {
+      const d = slagDrops[i];
+      d.life += dt;
+      d.vy += 680 * dt;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      if (d.y > WORLD.floorY) {
+        d.y = WORLD.floorY;
+        d.vy *= -0.35;
+        d.vx *= 0.6;
+      }
+      if (d.life >= d.maxLife) slagDrops.splice(i, 1);
+    }
 
     // Horizontal movement (keyboard overrides mouse target)
     let dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
@@ -410,9 +550,11 @@
     drawAnvil(355, WORLD.floorY);
     drawIngotStack(520, WORLD.floorY);
 
-    // Furnace area props
-    drawBellows(765, WORLD.floorY, time);
+    // Furnace area props: furnace first, then air bladder / slag bellows mechanisms
     drawFurnace(1005, WORLD.floorY, time);
+    for (const b of bladders) {
+      drawAirBladder(b, time);
+    }
 
     // Elevated iron catwalks on the Factory Floor
     for (const p of platforms) {
@@ -595,41 +737,114 @@
     drawIngot(x + 24, floorY - 15);
   }
 
-  function drawBellows(x, floorY, time) {
-    const breath = Math.sin(time * 2.4) * 5 - bellowsBoost * 16;
-    if (pointer.hoverBellows) {
+  function drawAirBladder(b, time) {
+    const dir = b.targetX >= b.nozzleX ? 1 : -1;
+    const breath = Math.sin(time * 2.4 + b.phase) * 4;
+    const squeeze = b.pump * 16;
+    const active = b.hovered || b.nearPlayer;
+
+    // 1. Iron conduit pipe connecting bellows nozzle to molten-slag chamber
+    ctx.save();
+    ctx.strokeStyle = "#3a404c";
+    ctx.lineWidth = 10;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(b.nozzleX, b.nozzleY);
+    ctx.lineTo(b.targetX, b.targetY);
+    ctx.stroke();
+
+    // Glowing slag/heat pulse traveling along the pipe when pumped
+    if (b.pulse > 0) {
+      const px = b.nozzleX + (b.targetX - b.nozzleX) * b.pulse;
+      const py = b.nozzleY + (b.targetY - b.nozzleY) * b.pulse;
+      const pGlow = ctx.createRadialGradient(px, py, 2, px, py, 22);
+      pGlow.addColorStop(0, "rgba(255, 225, 130, 0.95)");
+      pGlow.addColorStop(0.5, "rgba(255, 120, 32, 0.55)");
+      pGlow.addColorStop(1, "rgba(255, 80, 16, 0)");
+      ctx.fillStyle = pGlow;
+      ctx.beginPath();
+      ctx.arc(px, py, 22, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 2. Support legs (ground bladders) or wall bracket (upper bladder)
+    if (b.y + b.h >= WORLD.floorY - 4) {
+      ctx.fillStyle = "#322018";
+      ctx.fillRect(b.x + 14, b.y + b.h - 22, 10, 22);
+      ctx.fillRect(b.x + b.w - 24, b.y + b.h - 22, 10, 22);
+    } else {
+      ctx.fillStyle = "#2b2524";
+      ctx.fillRect(b.x - 16, b.y + b.h - 14, b.w + 16, 10);
+      ctx.fillRect(b.x - 16, b.y + 8, 10, b.h - 12);
+    }
+
+    // 3. Interactive glow outline
+    if (active) {
       ctx.save();
-      ctx.strokeStyle = "rgba(255, 190, 96, 0.7)";
+      ctx.strokeStyle = b.hovered ? "rgba(255, 200, 100, 0.9)" : "rgba(104, 181, 232, 0.7)";
       ctx.lineWidth = 2;
-      ctx.setLineDash([6, 5]);
-      ctx.strokeRect(x - 6, floorY - 82, 154, 82);
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(b.x - 6, b.y - 6, b.w + 12, b.h - 10);
       ctx.restore();
     }
-    // Wooden stand
-    ctx.fillStyle = "#3a251c";
-    ctx.fillRect(x + 16, floorY - 56, 12, 56);
-    ctx.fillRect(x + 84, floorY - 56, 12, 56);
-    // Accordion leather bag
-    ctx.fillStyle = "#6e3d24";
+
+    // 4. Accordion air bladder body
+    const topY = b.y + squeeze;
+    const botY = b.y + b.h - 22;
+    const hingeX = dir === 1 ? b.x : b.x + b.w;
+    const freeX = dir === 1 ? b.x + b.w : b.x;
+
+    ctx.fillStyle = b.hovered ? "#8c4d2b" : "#6e3d24";
     ctx.beginPath();
-    ctx.moveTo(x, floorY - 56);
-    ctx.lineTo(x + 112, floorY - 64 - breath);
-    ctx.lineTo(x + 112, floorY - 40);
-    ctx.lineTo(x, floorY - 40);
+    ctx.moveTo(hingeX, botY - 12);
+    ctx.lineTo(freeX, topY - breath);
+    ctx.lineTo(freeX, botY);
+    ctx.lineTo(hingeX, botY);
     ctx.closePath();
     ctx.fill();
+
     // Pleats
-    ctx.strokeStyle = "#3d2013";
+    ctx.strokeStyle = "#3a1e12";
     ctx.lineWidth = 2;
-    for (let px = 26; px <= 92; px += 22) {
+    for (let i = 1; i <= 3; i++) {
+      const t = i / 4;
+      const px = hingeX + (freeX - hingeX) * t;
+      const pyTop = botY - 12 + (topY - breath - (botY - 12)) * t;
       ctx.beginPath();
-      ctx.moveTo(x + px, floorY - 58 - breath * (px / 112));
-      ctx.lineTo(x + px, floorY - 40);
+      ctx.moveTo(px, pyTop);
+      ctx.lineTo(px, botY);
       ctx.stroke();
     }
-    // Nozzle pointing into furnace
-    ctx.fillStyle = "#4b5563";
-    ctx.fillRect(x + 108, floorY - 56, 36, 10);
+
+    // Pressure plate / top lid
+    ctx.strokeStyle = "#b07d56";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(hingeX, botY - 12);
+    ctx.lineTo(freeX, topY - breath);
+    ctx.stroke();
+
+    // Nozzle collar
+    ctx.fillStyle = "#525b6c";
+    ctx.fillRect(b.nozzleX - 6, b.nozzleY - 7, 12, 14);
+
+    // Compact label & inflation bar above bladder
+    const barW = 48;
+    const barX = b.x + (b.w - barW) / 2;
+    const barY = b.y - 14;
+    ctx.fillStyle = "rgba(12, 14, 18, 0.72)";
+    ctx.fillRect(barX, barY, barW, 5);
+    ctx.fillStyle = b.hovered ? "#ffd166" : "#ff8c38";
+    ctx.fillRect(barX + 1, barY + 1, Math.round((barW - 2) * b.inflation), 3);
+
+    if (active) {
+      ctx.font = "700 10px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = "#fff1d0";
+      ctx.textAlign = "center";
+      ctx.fillText(b.hovered ? `CLICK · ${b.label}` : `E · ${b.label}`, b.x + b.w / 2, barY - 4);
+      ctx.textAlign = "left";
+    }
   }
 
   function drawFurnace(cx, baseY, time) {
@@ -683,11 +898,11 @@
     ctx.ellipse(cx, baseY - 40, 92 * flicker, 13, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Flame tongues
-    ctx.fillStyle = "rgba(255, 204, 82, 0.48)";
+    // Flame tongues (scaled by furnaceHeat)
+    ctx.fillStyle = "rgba(255, 204, 82, 0.52)";
     for (let i = -2; i <= 2; i++) {
       const fx = cx + i * 34;
-      const fh = 52 + Math.sin(time * 6.2 + i * 1.6) * 16;
+      const fh = (36 + furnaceHeat * 42) + Math.sin(time * 6.2 + i * 1.6) * 16;
       ctx.beginPath();
       ctx.moveTo(fx - 16, baseY - 38);
       ctx.quadraticCurveTo(fx + Math.sin(time * 4 + i) * 9, baseY - 38 - fh, fx, baseY - 38 - fh - 14);
@@ -711,13 +926,31 @@
     const gy = 290;
     ctx.fillStyle = "#161211";
     roundRect(gx, gy, 18, 66, 6);
-    const level = 0.62 + Math.sin(time * 2.2) * 0.08;
+    const level = Math.max(0.15, Math.min(1, furnaceHeat + Math.sin(time * 2.2) * 0.03));
     const fillH = Math.round(56 * level);
-    ctx.fillStyle = "#ff852e";
+    ctx.fillStyle = level > 0.78 ? "#ffd166" : "#ff852e";
     roundRect(gx + 4, gy + 61 - fillH, 10, fillH, 4);
   }
 
   function drawEmbers() {
+    // Air puffs from bellows nozzles
+    for (const p of airPuffs) {
+      const alpha = Math.max(0, 1 - p.life / p.maxLife) * 0.55;
+      ctx.fillStyle = `rgba(220, 232, 245, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Molten slag droplets arcing from the furnace
+    for (const d of slagDrops) {
+      const alpha = Math.max(0, 1 - d.life / d.maxLife);
+      ctx.fillStyle = `rgba(255, ${130 + Math.floor(alpha * 110)}, 40, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     for (const e of embers) {
       const alpha = Math.max(0, 1 - e.life / e.maxLife);
       ctx.fillStyle = `rgba(255, ${155 + Math.floor(alpha * 85)}, 62, ${alpha})`;
