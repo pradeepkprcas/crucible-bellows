@@ -20,6 +20,9 @@
   const victoryActions = document.getElementById("victoryActions");
   const nextLevelBtn = document.getElementById("nextLevelBtn");
   const levelReset = document.getElementById("levelReset");
+  const gameOverOverlay = document.getElementById("gameOverOverlay");
+  const gameOverReason = document.getElementById("gameOverReason");
+  const restartBtn = document.getElementById("restartBtn");
 
   // Fixed logical world coordinates (16:9 single-screen layout)
   const WORLD = {
@@ -179,6 +182,7 @@
   let levelTime = 0;
   let gravityBanner = 0;
   let levelComplete = false;
+  let gameOver = false;
   let currentLevel = 1;
 
   // Cross-linked furnace nodes used in Level 2 (each bellows heats its main node + a linked partner)
@@ -191,6 +195,7 @@
   function loadLevel(lvl) {
     currentLevel = lvl;
     levelComplete = false;
+    gameOver = false;
     pressure = 0;
     actionCount = 0;
     totalActions = 0;
@@ -203,6 +208,7 @@
     levelBanner.classList.remove("complete");
     levelProgressFill.style.width = "0%";
     victoryOverlay.classList.add("hidden");
+    gameOverOverlay.classList.add("hidden");
 
     if (lvl === 1) {
       furnaces[0].temp = 520;
@@ -234,6 +240,7 @@
 
   levelReset.addEventListener("click", () => loadLevel(currentLevel));
   nextLevelBtn.addEventListener("click", () => loadLevel(currentLevel === 1 ? 2 : 1));
+  restartBtn.addEventListener("click", () => loadLevel(currentLevel));
 
   // Multiple furnace objects, each with its own temperature system (320°C - 1200°C)
   const furnaces = [
@@ -554,7 +561,7 @@
     const coolMult = currentLevel === 2 ? 0.042 : 0.025;
     for (let i = 0; i < furnaces.length; i++) {
       const f = furnaces[i];
-      if (!levelComplete) {
+      if (!levelComplete && !gameOver) {
         const aboveMin = f.temp - f.minTemp;
         let coolRate = baseCool + aboveMin * coolMult;
 
@@ -576,34 +583,41 @@
       f.flash = Math.max(0, (f.flash || 0) - dt * 3.0);
     }
 
-    // Track current level objective: warm all 3 linked furnaces into the green safe range
-    if (!levelComplete) {
-      levelTime += dt;
-      const inSafeCount = furnaces.filter(
-        (f) => f.temp >= SAFE_TEMP_MIN && f.temp <= SAFE_TEMP_MAX
-      ).length;
-      const pctDone = Math.round((inSafeCount / furnaces.length) * 100);
-      levelProgressFill.style.width = `${pctDone}%`;
-
-      if (inSafeCount === furnaces.length) {
-        levelComplete = true;
-        levelBanner.classList.add("complete");
-        levelTag.textContent = `LEVEL ${currentLevel} COMPLETE`;
-        levelGoal.textContent = "All 3 linked furnaces heated into the safe zone!";
-        victoryEyebrow.textContent = `LEVEL ${currentLevel} COMPLETE`;
-        victorySub.textContent =
-          currentLevel === 1
-            ? "Ready for cross-linked furnace nodes and extra slag crusts?"
-            : "Mastered the cross-linked foundry puzzle!";
-        nextLevelBtn.textContent = currentLevel === 1 ? "NEXT LEVEL" : "LEVEL 1";
-        victoryTime.textContent = `${levelTime.toFixed(1)}s`;
-        victoryActions.textContent = `${totalActions}`;
-        victoryOverlay.classList.remove("hidden");
+    // Track current level objective & game-over detection (furnace too cold)
+    if (!levelComplete && !gameOver) {
+      const frozen = furnaces.find((f) => f.temp <= f.minTemp);
+      if (frozen) {
+        gameOver = true;
+        gameOverReason.textContent = `${frozen.label} cooled down to ${frozen.minTemp}°C!`;
+        gameOverOverlay.classList.remove("hidden");
       } else {
-        levelGoal.textContent =
-          currentLevel === 1
-            ? `Heat all 3 linked furnaces to the green zone (${inSafeCount}/3)`
-            : `Cross-linked nodes! Balance all 3 furnaces in the green zone (${inSafeCount}/3)`;
+        levelTime += dt;
+        const inSafeCount = furnaces.filter(
+          (f) => f.temp >= SAFE_TEMP_MIN && f.temp <= SAFE_TEMP_MAX
+        ).length;
+        const pctDone = Math.round((inSafeCount / furnaces.length) * 100);
+        levelProgressFill.style.width = `${pctDone}%`;
+
+        if (inSafeCount === furnaces.length) {
+          levelComplete = true;
+          levelBanner.classList.add("complete");
+          levelTag.textContent = `LEVEL ${currentLevel} COMPLETE`;
+          levelGoal.textContent = "All 3 linked furnaces heated into the safe zone!";
+          victoryEyebrow.textContent = `LEVEL ${currentLevel} COMPLETE`;
+          victorySub.textContent =
+            currentLevel === 1
+              ? "Ready for cross-linked furnace nodes and extra slag crusts?"
+              : "Mastered the cross-linked foundry puzzle!";
+          nextLevelBtn.textContent = currentLevel === 1 ? "NEXT LEVEL" : "LEVEL 1";
+          victoryTime.textContent = `${levelTime.toFixed(1)}s`;
+          victoryActions.textContent = `${totalActions}`;
+          victoryOverlay.classList.remove("hidden");
+        } else {
+          levelGoal.textContent =
+            currentLevel === 1
+              ? `Heat all 3 linked furnaces to the green zone (${inSafeCount}/3)`
+              : `Cross-linked nodes! Balance all 3 furnaces in the green zone (${inSafeCount}/3)`;
+        }
       }
     }
 

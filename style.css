@@ -420,6 +420,27 @@ canvas {
   box-shadow: none;
 }
 
+.gameover-card {
+  border-color: rgba(255, 92, 92, 0.55);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.65),
+    0 0 40px rgba(255, 92, 92, 0.18);
+}
+
+.gameover-eyebrow {
+  color: #ff6b6b;
+}
+
+.gameover-btn {
+  color: #fff5f5;
+  background: linear-gradient(90deg, #ef4444, #f97316);
+  box-shadow: 0 8px 22px rgba(239, 68, 68, 0.35);
+}
+
+.gameover-btn:hover {
+  box-shadow: 0 12px 26px rgba(239, 68, 68, 0.48);
+}
+
 .hidden {
   display: none !important;
 }
