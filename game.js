@@ -139,6 +139,23 @@
   let furnaceHeat = 0.55; // Driven by pumping the air bladders
   let pressure = 0; // 0..100 overall bellows pressure level
 
+  // Movable foundry crates/ingots that respond to gravity direction changes
+  const movableObjects = [
+    { x: 150, y: WORLD.floorY - 40, w: 38, h: 38, vx: 0, vy: 0, color: "#526073", accent: "#8ea4c2", label: "Fe" },
+    { x: 260, y: WORLD.floorY - 36, w: 36, h: 36, vx: 0, vy: 0, color: "#6c482e", accent: "#c9965b", label: "Cu" },
+    { x: 468, y: 342, w: 36, h: 36, vx: 0, vy: 0, color: "#4d596b", accent: "#94a3b8", label: "Fe" },
+    { x: 550, y: WORLD.floorY - 34, w: 34, h: 34, vx: 0, vy: 0, color: "#734227", accent: "#e3a668", label: "Sn" },
+  ];
+
+  function getGravityVector() {
+    switch (gravityStep) {
+      case 1: return { x: -1, y: 0 }; // Left
+      case 2: return { x: 0, y: -1 }; // Up
+      case 3: return { x: 1, y: 0 };  // Right
+      default: return { x: 0, y: 1 }; // Down
+    }
+  }
+
   // Gravity rotation system: rotates 90° clockwise after every 5th action
   const GRAVITY_ARROWS = ["↓", "←", "↑", "→"];
   let gravityStep = 0; // 0: down, 1: left, 2: up, 3: right
@@ -486,11 +503,13 @@
       if (p.life >= p.maxLife) airPuffs.splice(i, 1);
     }
 
-    // Update molten slag droplets
+    // Update molten slag droplets (responds to current gravity vector)
+    const gVec = getGravityVector();
     for (let i = slagDrops.length - 1; i >= 0; i--) {
       const d = slagDrops[i];
       d.life += dt;
-      d.vy += 680 * dt;
+      d.vx += gVec.x * 680 * dt;
+      d.vy += gVec.y * 680 * dt;
       d.x += d.vx * dt;
       d.y += d.vy * dt;
       if (d.y > WORLD.floorY) {
@@ -499,6 +518,41 @@
         d.vx *= 0.6;
       }
       if (d.life >= d.maxLife) slagDrops.splice(i, 1);
+    }
+
+    // Update movable foundry objects under current gravity direction
+    for (const obj of movableObjects) {
+      obj.vx += gVec.x * 1100 * dt;
+      obj.vy += gVec.y * 1100 * dt;
+
+      // Simple damping for stable settling
+      obj.vx *= Math.pow(0.92, dt * 60);
+      obj.vy *= Math.pow(0.92, dt * 60);
+
+      obj.x += obj.vx * dt;
+      obj.y += obj.vy * dt;
+
+      // Clamp cleanly inside room boundaries
+      const minX = 28;
+      const maxX = WORLD.width - 28 - obj.w;
+      const minY = 84;
+      const maxY = WORLD.floorY - obj.h;
+
+      if (obj.x < minX) {
+        obj.x = minX;
+        obj.vx = 0;
+      } else if (obj.x > maxX) {
+        obj.x = maxX;
+        obj.vx = 0;
+      }
+
+      if (obj.y < minY) {
+        obj.y = minY;
+        obj.vy = 0;
+      } else if (obj.y > maxY) {
+        obj.y = maxY;
+        obj.vy = 0;
+      }
     }
 
     // Horizontal movement (keyboard overrides mouse target)
@@ -1442,6 +1496,22 @@
     ctx.restore();
   }
 
+  function drawMovableObject(obj) {
+    ctx.save();
+    ctx.fillStyle = obj.color;
+    roundRect(obj.x, obj.y, obj.w, obj.h, 6);
+    ctx.strokeStyle = obj.accent;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(obj.x + 1, obj.y + 1, obj.w - 2, obj.h - 2);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+    ctx.fillRect(obj.x + 4, obj.y + 4, obj.w - 8, 5);
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "700 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(obj.label, obj.x + obj.w / 2, obj.y + obj.h / 2 + 4);
+    ctx.restore();
+  }
+
   function roundRect(x, y, w, h, r) {
     ctx.beginPath();
     ctx.moveTo(x + r, y);
@@ -1489,6 +1559,11 @@
       ctx.ellipse(pointer.targetX, WORLD.floorY - 2, 18, 5, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
+    }
+
+    // Movable gravity-responsive foundry crates/ingots
+    for (const obj of movableObjects) {
+      drawMovableObject(obj);
     }
 
     drawPlayer(time);
