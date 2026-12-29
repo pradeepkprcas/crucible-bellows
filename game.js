@@ -64,10 +64,52 @@
     alpha: 0.04 + Math.random() * 0.045,
   }));
 
-  // Input state
+  // Input state (keyboard + mouse/pointer)
   const keys = { left: false, right: false, jump: false };
+  const pointer = {
+    x: 0,
+    y: 0,
+    down: false,
+    targetX: null,
+    targetAlpha: 0,
+    hoverBellows: false,
+  };
   let jumpBuffer = 0;
   let currentZone = "factory";
+  let bellowsBoost = 0;
+
+  const BELLOWS_BOX = { x: 760, y: WORLD.floorY - 82, w: 146, h: 82 };
+
+  function toWorldCoords(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / rect.width) * WORLD.width,
+      y: ((clientY - rect.top) / rect.height) * WORLD.height,
+    };
+  }
+
+  function isInsideBellows(wx, wy) {
+    return (
+      wx >= BELLOWS_BOX.x &&
+      wx <= BELLOWS_BOX.x + BELLOWS_BOX.w &&
+      wy >= BELLOWS_BOX.y &&
+      wy <= BELLOWS_BOX.y + BELLOWS_BOX.h
+    );
+  }
+
+  function pumpBellows() {
+    bellowsBoost = 1;
+    for (let i = 0; i < 14; i++) {
+      const e = createEmber(false);
+      e.vy *= 1.45;
+      e.vx += (Math.random() - 0.5) * 80;
+      e.life = 0;
+      embers.push(e);
+    }
+    if (embers.length > 90) {
+      embers.splice(0, embers.length - 90);
+    }
+  }
 
   function createEmber(randomY = false) {
     return {
@@ -97,9 +139,65 @@
   window.addEventListener("keydown", (e) => handleKey(e, true));
   window.addEventListener("keyup", (e) => handleKey(e, false));
 
+  // Mouse / touch pointer interaction
+  canvas.addEventListener("pointermove", (e) => {
+    const p = toWorldCoords(e.clientX, e.clientY);
+    pointer.x = p.x;
+    pointer.y = p.y;
+    pointer.hoverBellows = isInsideBellows(p.x, p.y);
+    canvas.style.cursor = pointer.hoverBellows ? "pointer" : "crosshair";
+    if (pointer.down) {
+      pointer.targetX = Math.max(48, Math.min(WORLD.width - 48, p.x));
+      pointer.targetAlpha = 1;
+    }
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    const p = toWorldCoords(e.clientX, e.clientY);
+    pointer.x = p.x;
+    pointer.y = p.y;
+    pointer.down = true;
+    pointer.hoverBellows = isInsideBellows(p.x, p.y);
+
+    if (pointer.hoverBellows) {
+      pumpBellows();
+    }
+
+    pointer.targetX = Math.max(48, Math.min(WORLD.width - 48, p.x));
+    pointer.targetAlpha = 1;
+
+    // Clicking noticeably above the player triggers a jump
+    if (p.y < player.y - 18) {
+      jumpBuffer = 0.14;
+    }
+  });
+
+  window.addEventListener("pointerup", () => {
+    pointer.down = false;
+  });
+
+  canvas.addEventListener("dblclick", () => {
+    jumpBuffer = 0.14;
+  });
+
   function update(dt, time) {
-    // Horizontal movement
-    const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    // Decay bellows pump boost
+    bellowsBoost = Math.max(0, bellowsBoost - dt * 2.2);
+
+    // Horizontal movement (keyboard overrides mouse target)
+    let dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    if (dir !== 0) {
+      pointer.targetX = null;
+    } else if (pointer.targetX !== null) {
+      const center = player.x + player.w / 2;
+      const diff = pointer.targetX - center;
+      if (Math.abs(diff) > 10) {
+        dir = Math.sign(diff);
+      } else {
+        pointer.targetX = null;
+      }
+    }
+
     if (dir !== 0) {
       player.vx += dir * player.accel * dt;
       player.vx = Math.max(-player.speed, Math.min(player.speed, player.vx));
@@ -108,6 +206,11 @@
       const decel = player.friction * dt;
       if (Math.abs(player.vx) <= decel) player.vx = 0;
       else player.vx -= Math.sign(player.vx) * decel;
+    }
+
+    // Fade mouse target marker
+    if (pointer.targetX === null) {
+      pointer.targetAlpha = Math.max(0, pointer.targetAlpha - dt * 2.5);
     }
 
     // Jump buffer
@@ -126,13 +229,17 @@
     player.x += player.vx * dt;
     player.y += player.vy * dt;
 
-    // World bounds
+    // Keep player strictly inside the game area
     if (player.x < 28) {
       player.x = 28;
       player.vx = 0;
     } else if (player.x + player.w > WORLD.width - 28) {
       player.x = WORLD.width - 28 - player.w;
       player.vx = 0;
+    }
+    if (player.y < 84) {
+      player.y = 84;
+      if (player.vy < 0) player.vy = 0;
     }
 
     // One-way platform collisions
@@ -489,7 +596,15 @@
   }
 
   function drawBellows(x, floorY, time) {
-    const breath = Math.sin(time * 2.4) * 5;
+    const breath = Math.sin(time * 2.4) * 5 - bellowsBoost * 16;
+    if (pointer.hoverBellows) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 190, 96, 0.7)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.strokeRect(x - 6, floorY - 82, 154, 82);
+      ctx.restore();
+    }
     // Wooden stand
     ctx.fillStyle = "#3a251c";
     ctx.fillRect(x + 16, floorY - 56, 12, 56);
@@ -708,6 +823,18 @@
     ctx.scale(canvas.width / WORLD.width, canvas.height / WORLD.height);
     drawScene(time);
     drawEmbers();
+
+    // Subtle click-to-move target marker on the floor
+    if (pointer.targetAlpha > 0.02 && pointer.targetX !== null) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 190, 96, ${0.75 * pointer.targetAlpha})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(pointer.targetX, WORLD.floorY - 2, 18, 5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     drawPlayer(time);
     ctx.restore();
 
