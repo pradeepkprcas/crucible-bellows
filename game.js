@@ -549,28 +549,30 @@
       }
     }
 
-    // Cooling curve (faster in Level 2 + gentle gravity-draft modifier across furnaces)
+    // Cooling curve (paused once level is complete so victory state stays clean)
     const baseCool = currentLevel === 2 ? 19 : 10;
     const coolMult = currentLevel === 2 ? 0.042 : 0.025;
     for (let i = 0; i < furnaces.length; i++) {
       const f = furnaces[i];
-      const aboveMin = f.temp - f.minTemp;
-      let coolRate = baseCool + aboveMin * coolMult;
+      if (!levelComplete) {
+        const aboveMin = f.temp - f.minTemp;
+        let coolRate = baseCool + aboveMin * coolMult;
 
-      // In Level 2, nearby active cooling slag crusts draw extra heat away
-      if (currentLevel === 2) {
-        for (const c of slagCrusts) {
-          const dist = Math.abs(c.x + c.w / 2 - f.cx);
-          if (dist < 140) {
-            coolRate += (c.activePulse || 0.5) * 4.5;
+        // In Level 2, nearby active cooling slag crusts draw extra heat away
+        if (currentLevel === 2) {
+          for (const c of slagCrusts) {
+            const dist = Math.abs(c.x + c.w / 2 - f.cx);
+            if (dist < 140) {
+              coolRate += (c.activePulse || 0.5) * 4.5;
+            }
           }
+          // Gravity draft: the furnace aligned with current gravity stays insulated longer
+          const favored = (gravityStep === 1 && i === 0) || (gravityStep === 2 && i === 1) || (gravityStep === 3 && i === 2);
+          if (favored) coolRate *= 0.65;
         }
-        // Gravity draft: the furnace aligned with current gravity stays insulated longer
-        const favored = (gravityStep === 1 && i === 0) || (gravityStep === 2 && i === 1) || (gravityStep === 3 && i === 2);
-        if (favored) coolRate *= 0.65;
-      }
 
-      f.temp = Math.max(f.minTemp, f.temp - dt * coolRate);
+        f.temp = Math.max(f.minTemp, f.temp - dt * coolRate);
+      }
       f.flash = Math.max(0, (f.flash || 0) - dt * 3.0);
     }
 
