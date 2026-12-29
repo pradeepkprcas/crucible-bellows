@@ -82,37 +82,76 @@
   let furnaceHeat = 0.55; // Driven by pumping the air bladders
   let pressure = 0; // 0..100 overall bellows pressure level
 
-  // Interactive air bladder objects connected to molten-slag bellows mechanisms
+  // Multiple furnace objects, each with its own temperature system (250°C - 1200°C)
+  const furnaces = [
+    {
+      id: "F1",
+      label: "FORGE",
+      cx: 815,
+      width: 144,
+      height: 225,
+      archR: 48,
+      temp: 420,
+      minTemp: 250,
+      maxTemp: 1200,
+    },
+    {
+      id: "F2",
+      label: "CRUCIBLE",
+      cx: 1005,
+      width: 240,
+      height: 315,
+      archR: 78,
+      temp: 640,
+      minTemp: 250,
+      maxTemp: 1200,
+    },
+    {
+      id: "F3",
+      label: "SLAG",
+      cx: 1175,
+      width: 132,
+      height: 205,
+      archR: 42,
+      temp: 380,
+      minTemp: 250,
+      maxTemp: 1200,
+    },
+  ];
+
+  // Interactive air bladder objects connected to specific furnaces
   const bladders = [
     {
       id: "A",
-      label: "PRIMARY",
-      x: 735,
-      y: WORLD.floorY - 68,
-      w: 112,
-      h: 68,
-      nozzleX: 847,
-      nozzleY: WORLD.floorY - 46,
-      targetX: 902,
-      targetY: WORLD.floorY - 46,
+      label: "FORGE",
+      furnaceIndex: 0,
+      x: 702,
+      y: WORLD.floorY - 66,
+      w: 88,
+      h: 66,
+      nozzleX: 790,
+      nozzleY: WORLD.floorY - 44,
+      targetX: 815,
+      targetY: WORLD.floorY - 44,
       phase: 0,
       inflation: 0.72,
       pump: 0,
-      pulse: 0, // 0..1 traveling heat pulse along slag conduit
+      pulse: 0,
       hovered: false,
       nearPlayer: false,
     },
     {
       id: "B",
-      label: "UPPER",
+      label: "CRUCIBLE",
+      furnaceIndex: 1,
       x: 718,
-      y: WORLD.floorY - 196,
-      w: 96,
+      y: WORLD.floorY - 216,
+      w: 94,
       h: 58,
-      nozzleX: 814,
-      nozzleY: WORLD.floorY - 166,
-      targetX: 906,
-      targetY: WORLD.floorY - 140,
+      nozzleX: 812,
+      nozzleY: WORLD.floorY - 186,
+      targetX: 928,
+      targetY: WORLD.floorY - 160,
       phase: 1.8,
       inflation: 0.65,
       pump: 0,
@@ -123,14 +162,15 @@
     {
       id: "C",
       label: "SLAG",
-      x: 1128,
-      y: WORLD.floorY - 64,
-      w: 96,
-      h: 64,
-      nozzleX: 1128,
-      nozzleY: WORLD.floorY - 44,
-      targetX: 1090,
-      targetY: WORLD.floorY - 44,
+      furnaceIndex: 2,
+      x: 1138,
+      y: WORLD.floorY - 208,
+      w: 88,
+      h: 56,
+      nozzleX: 1138,
+      nozzleY: WORLD.floorY - 178,
+      targetX: 1175,
+      targetY: WORLD.floorY - 148,
       phase: 3.1,
       inflation: 0.7,
       pump: 0,
@@ -165,8 +205,19 @@
     b.pump = 1;
     b.inflation = 0.25;
     b.pulse = 0.01;
-    furnaceHeat = Math.min(1, furnaceHeat + 0.16);
+    furnaceHeat = Math.min(1, furnaceHeat + 0.14);
     pressure = Math.min(100, pressure + 14);
+
+    // Heat up the connected furnace directly (+165°C) with a small splash to others
+    const targetFurnace = furnaces[b.furnaceIndex];
+    if (targetFurnace) {
+      targetFurnace.temp = Math.min(targetFurnace.maxTemp, targetFurnace.temp + 165);
+    }
+    for (let i = 0; i < furnaces.length; i++) {
+      if (i !== b.furnaceIndex) {
+        furnaces[i].temp = Math.min(furnaces[i].maxTemp, furnaces[i].temp + 22);
+      }
+    }
 
     // Spawn air puff at nozzle
     const dir = b.targetX >= b.nozzleX ? 1 : -1;
@@ -182,11 +233,12 @@
       });
     }
 
-    // Spawn molten slag droplets from the furnace mouth
+    // Spawn molten slag droplets from the heated furnace mouth
+    const spawnCx = targetFurnace ? targetFurnace.cx : 1005;
     for (let i = 0; i < 9; i++) {
       slagDrops.push({
-        x: 960 + Math.random() * 90,
-        y: WORLD.floorY - 46,
+        x: spawnCx + (Math.random() - 0.5) * 68,
+        y: WORLD.floorY - 40,
         vx: (Math.random() - 0.5) * 190,
         vy: -(160 + Math.random() * 210),
         r: 2.5 + Math.random() * 3.5,
@@ -286,6 +338,11 @@
   });
 
   function update(dt, time) {
+    // Cool each furnace gradually toward its ambient baseline
+    for (const f of furnaces) {
+      f.temp = Math.max(f.minTemp, f.temp - dt * 28);
+    }
+
     // Cool furnace slowly toward baseline
     furnaceHeat = Math.max(0.32, furnaceHeat - dt * 0.045);
 
@@ -562,8 +619,10 @@
     drawAnvil(355, WORLD.floorY);
     drawIngotStack(520, WORLD.floorY);
 
-    // Furnace area props: furnace first, then air bladder / slag bellows mechanisms
-    drawFurnace(1005, WORLD.floorY, time);
+    // Furnace area props: multiple furnaces first, then air bladder / slag bellows mechanisms
+    for (const f of furnaces) {
+      drawFurnaceObject(f, WORLD.floorY, time);
+    }
     for (const b of bladders) {
       drawAirBladder(b, time);
     }
@@ -859,89 +918,141 @@
     }
   }
 
-  function drawFurnace(cx, baseY, time) {
-    // Chimney hood
+  function getHeatColor(norm) {
+    if (norm < 0.35) return "#e05a2b";
+    if (norm < 0.7) return "#ff9a2e";
+    return "#ffe066";
+  }
+
+  function drawFurnaceObject(f, baseY, time) {
+    const cx = f.cx;
+    const hw = f.width / 2;
+    const topY = baseY - f.height;
+    const norm = Math.max(0, Math.min(1, (f.temp - f.minTemp) / (f.maxTemp - f.minTemp)));
+    const flicker = 0.94 + Math.sin(time * 7.8 + cx) * 0.04 + Math.sin(time * 14.2) * 0.02;
+
+    // 1. Dynamic ambient glow around heated furnace
+    const glowRadius = (110 + f.archR * 1.6 + norm * 110) * flicker;
+    const glow = ctx.createRadialGradient(cx, baseY - f.archR - 18, 12, cx, baseY - f.archR - 10, glowRadius);
+    glow.addColorStop(0, `rgba(255, ${110 + Math.round(norm * 80)}, 32, ${0.18 + norm * 0.42})`);
+    glow.addColorStop(0.5, `rgba(220, 72, 20, ${0.06 + norm * 0.16})`);
+    glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(cx - glowRadius, baseY - glowRadius - 40, glowRadius * 2, glowRadius * 2);
+
+    // 2. Chimney hood
     ctx.fillStyle = "#1b1413";
     ctx.beginPath();
-    ctx.moveTo(cx - 95, 0);
-    ctx.lineTo(cx + 95, 0);
-    ctx.lineTo(cx + 135, 250);
-    ctx.lineTo(cx - 135, 250);
+    ctx.moveTo(cx - hw * 0.56, 0);
+    ctx.lineTo(cx + hw * 0.56, 0);
+    ctx.lineTo(cx + hw * 0.88, topY);
+    ctx.lineTo(cx - hw * 0.88, topY);
     ctx.closePath();
     ctx.fill();
 
-    // Furnace body
+    // 3. Furnace body
     ctx.fillStyle = "#291c18";
     ctx.beginPath();
-    ctx.moveTo(cx - 150, 250);
-    ctx.lineTo(cx + 150, 250);
-    ctx.lineTo(cx + 178, baseY);
-    ctx.lineTo(cx - 178, baseY);
+    ctx.moveTo(cx - hw * 0.92, topY);
+    ctx.lineTo(cx + hw * 0.92, topY);
+    ctx.lineTo(cx + hw * 1.06, baseY);
+    ctx.lineTo(cx - hw * 1.06, baseY);
     ctx.closePath();
     ctx.fill();
+
+    // Heat-tinted rim when hot
+    if (norm > 0.35) {
+      ctx.fillStyle = `rgba(255, 118, 36, ${(norm - 0.35) * 0.22})`;
+      ctx.beginPath();
+      ctx.moveTo(cx - hw * 0.92, topY);
+      ctx.lineTo(cx + hw * 0.92, topY);
+      ctx.lineTo(cx + hw * 1.06, baseY);
+      ctx.lineTo(cx - hw * 1.06, baseY);
+      ctx.closePath();
+      ctx.fill();
+    }
 
     // Iron bands
     ctx.fillStyle = "#402d27";
-    ctx.fillRect(cx - 156, 250, 312, 18);
-    ctx.fillRect(cx - 176, baseY - 24, 352, 24);
+    ctx.fillRect(cx - hw * 0.95, topY, hw * 1.9, 14);
+    ctx.fillRect(cx - hw * 1.06, baseY - 20, hw * 2.12, 20);
 
-    // Arched crucible opening
+    // 4. Arched crucible opening with temperature-scaled fire
+    const archCenterY = baseY - 26 - f.archR;
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(cx - 104, baseY - 30);
-    ctx.lineTo(cx - 104, 428);
-    ctx.arc(cx, 428, 104, Math.PI, 0, false);
-    ctx.lineTo(cx + 104, baseY - 30);
+    ctx.moveTo(cx - f.archR, baseY - 24);
+    ctx.lineTo(cx - f.archR, archCenterY);
+    ctx.arc(cx, archCenterY, f.archR, Math.PI, 0, false);
+    ctx.lineTo(cx + f.archR, baseY - 24);
     ctx.closePath();
     ctx.clip();
 
-    const flicker = 0.94 + Math.sin(time * 8.1) * 0.04 + Math.sin(time * 14.5) * 0.02;
-    const fireGrad = ctx.createLinearGradient(cx, 320, cx, baseY - 28);
-    fireGrad.addColorStop(0, "#7a1d08");
-    fireGrad.addColorStop(0.45, "#e64e12");
-    fireGrad.addColorStop(0.8, "#ffa22e");
-    fireGrad.addColorStop(1, "#fff2aa");
+    const fireGrad = ctx.createLinearGradient(cx, archCenterY - f.archR, cx, baseY - 22);
+    fireGrad.addColorStop(0, norm > 0.2 ? "#7a1d08" : "#2e1612");
+    fireGrad.addColorStop(0.45, norm > 0.2 ? "#e64e12" : "#612516");
+    fireGrad.addColorStop(0.8, `rgba(255, ${135 + Math.round(norm * 65)}, 42, ${0.4 + norm * 0.6})`);
+    fireGrad.addColorStop(1, norm > 0.6 ? "#fff6c2" : "#ffb04f");
     ctx.fillStyle = fireGrad;
-    ctx.fillRect(cx - 110, 310, 220, 260);
+    ctx.fillRect(cx - f.archR - 4, archCenterY - f.archR - 4, f.archR * 2 + 8, f.archR * 2 + 12);
 
     // Molten pool
-    ctx.fillStyle = "rgba(255, 244, 174, 0.78)";
+    ctx.fillStyle = `rgba(255, 240, 165, ${0.28 + norm * 0.6})`;
     ctx.beginPath();
-    ctx.ellipse(cx, baseY - 40, 92 * flicker, 13, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, baseY - 32, f.archR * 0.88 * flicker, 8 + norm * 5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Flame tongues (scaled by furnaceHeat)
-    ctx.fillStyle = "rgba(255, 204, 82, 0.52)";
-    for (let i = -2; i <= 2; i++) {
-      const fx = cx + i * 34;
-      const fh = (36 + furnaceHeat * 42) + Math.sin(time * 6.2 + i * 1.6) * 16;
+    // Flame tongues
+    ctx.fillStyle = `rgba(255, 208, 92, ${0.2 + norm * 0.45})`;
+    const flameCount = f.archR > 60 ? 5 : 3;
+    const half = (flameCount - 1) / 2;
+    for (let i = -half; i <= half; i++) {
+      const fx = cx + i * (f.archR * 0.42);
+      const fh = (18 + norm * f.archR * 0.85) + Math.sin(time * 6.2 + i * 1.6 + cx) * 11;
       ctx.beginPath();
-      ctx.moveTo(fx - 16, baseY - 38);
-      ctx.quadraticCurveTo(fx + Math.sin(time * 4 + i) * 9, baseY - 38 - fh, fx, baseY - 38 - fh - 14);
-      ctx.quadraticCurveTo(fx - Math.sin(time * 4 + i) * 9, baseY - 38 - fh, fx + 16, baseY - 38);
+      ctx.moveTo(fx - 12, baseY - 30);
+      ctx.quadraticCurveTo(fx + Math.sin(time * 4 + i) * 7, baseY - 30 - fh, fx, baseY - 30 - fh - 10);
+      ctx.quadraticCurveTo(fx - Math.sin(time * 4 + i) * 7, baseY - 30 - fh, fx + 12, baseY - 30);
       ctx.fill();
     }
     ctx.restore();
 
     // Arch border
-    ctx.strokeStyle = "#523a31";
-    ctx.lineWidth = 10;
+    ctx.strokeStyle = norm > 0.65 ? "#8c5439" : "#523a31";
+    ctx.lineWidth = f.archR > 60 ? 9 : 7;
     ctx.beginPath();
-    ctx.moveTo(cx - 104, baseY - 30);
-    ctx.lineTo(cx - 104, 428);
-    ctx.arc(cx, 428, 104, Math.PI, 0, false);
-    ctx.lineTo(cx + 104, baseY - 30);
+    ctx.moveTo(cx - f.archR, baseY - 24);
+    ctx.lineTo(cx - f.archR, archCenterY);
+    ctx.arc(cx, archCenterY, f.archR, Math.PI, 0, false);
+    ctx.lineTo(cx + f.archR, baseY - 24);
     ctx.stroke();
 
-    // Small heat gauge mounted on upper right of furnace
-    const gx = cx + 112;
-    const gy = 290;
+    // 5. Visual temperature gauge on furnace body
+    const gaugeW = 14;
+    const gaugeH = Math.min(62, f.height * 0.28);
+    const gx = cx + hw - 26;
+    const gy = topY + 28;
     ctx.fillStyle = "#161211";
-    roundRect(gx, gy, 18, 66, 6);
-    const level = Math.max(0.15, Math.min(1, furnaceHeat + Math.sin(time * 2.2) * 0.03));
-    const fillH = Math.round(56 * level);
-    ctx.fillStyle = level > 0.78 ? "#ffd166" : "#ff852e";
-    roundRect(gx + 4, gy + 61 - fillH, 10, fillH, 4);
+    roundRect(gx, gy, gaugeW, gaugeH, 5);
+    const fillH = Math.max(4, Math.round((gaugeH - 6) * norm));
+    ctx.fillStyle = getHeatColor(norm);
+    roundRect(gx + 3, gy + gaugeH - 3 - fillH, gaugeW - 6, fillH, 3);
+
+    // 6. Numeric temperature badge above furnace hood
+    const tempText = `${Math.round(f.temp)}°C`;
+    ctx.font = "700 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    const tw = ctx.measureText(tempText).width;
+    const bx = cx - (tw + 14) / 2;
+    const by = topY - 26;
+    ctx.fillStyle = "rgba(12, 14, 18, 0.82)";
+    roundRect(bx, by, tw + 14, 20, 6);
+    ctx.strokeStyle = getHeatColor(norm);
+    ctx.lineWidth = 1.25;
+    ctx.strokeRect(bx + 0.5, by + 0.5, tw + 13, 19);
+    ctx.fillStyle = getHeatColor(norm);
+    ctx.textAlign = "center";
+    ctx.fillText(tempText, cx, by + 14);
+    ctx.textAlign = "left";
   }
 
   function drawEmbers() {
