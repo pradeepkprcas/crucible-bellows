@@ -1,11 +1,12 @@
 :root {
   color-scheme: dark;
-  --bg: #0f0a09;
-  --panel: rgba(20, 13, 11, 0.72);
-  --border: rgba(255, 148, 72, 0.25);
-  --text: #f5e6d8;
-  --muted: #c9a98e;
-  --accent: #ff7a29;
+  --bg: #0c0d10;
+  --panel: rgba(16, 18, 24, 0.78);
+  --border: rgba(255, 168, 92, 0.28);
+  --text: #f6ede4;
+  --muted: #b8c0cc;
+  --accent: #ff7f2a;
+  --cool: #68b5e8;
 }
 
 * {
@@ -18,25 +19,33 @@ html,
 body {
   width: 100%;
   height: 100%;
-  background: radial-gradient(circle at 50% 45%, #24130d 0%, var(--bg) 75%);
+  background: radial-gradient(circle at 65% 45%, #231914 0%, var(--bg) 70%);
   color: var(--text);
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   overflow: hidden;
+  touch-action: none;
+}
+
+.viewport {
+  width: 100%;
+  height: 100%;
   display: grid;
   place-items: center;
+  padding: clamp(0px, 1.2vmin, 14px);
 }
 
 .game-shell {
   position: relative;
-  width: min(100vw, calc(100vh * (16 / 9)));
-  height: min(100vh, calc(100vw * (9 / 16)));
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  width: min(100%, calc((100dvh - clamp(0px, 2.4vmin, 28px)) * (16 / 9)));
+  height: min(100%, calc((100dvw - clamp(0px, 2.4vmin, 28px)) * (9 / 16)));
+  aspect-ratio: 16 / 9;
+  border-radius: clamp(0px, 1.2vmin, 12px);
   overflow: hidden;
+  border: 1px solid var(--border);
   box-shadow:
-    0 24px 70px rgba(0, 0, 0, 0.7),
-    0 0 40px rgba(255, 102, 24, 0.12);
-  background: #140c0a;
+    0 24px 64px rgba(0, 0, 0, 0.65),
+    0 0 42px rgba(255, 120, 32, 0.14);
+  background: #14171d;
 }
 
 canvas {
@@ -47,31 +56,39 @@ canvas {
 
 .hud {
   position: absolute;
-  inset: 14px 16px auto 16px;
+  inset: clamp(8px, 1.8%, 16px) clamp(10px, 2%, 18px) auto clamp(10px, 2%, 18px);
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   pointer-events: none;
-  gap: 12px;
+  flex-wrap: wrap;
 }
 
-.title-badge,
-.controls-hint {
+.hud-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pill {
   background: var(--panel);
-  border: 1px solid var(--border);
-  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
   border-radius: 999px;
-  padding: 6px 12px;
-  font-size: 12px;
+  padding: clamp(4px, 0.6vmin, 7px) clamp(8px, 1.2vmin, 13px);
+  font-size: clamp(10px, 1.35vmin, 12px);
   letter-spacing: 0.08em;
+  white-space: nowrap;
 }
 
 .title-badge {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   font-weight: 700;
   color: var(--text);
+  border-color: var(--border);
 }
 
 .title-badge .dot {
@@ -80,6 +97,18 @@ canvas {
   border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 0 10px var(--accent);
+}
+
+.zone-badge {
+  font-weight: 600;
+  color: var(--cool);
+  border-color: rgba(104, 181, 232, 0.32);
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.zone-badge.furnace {
+  color: #ffb15e;
+  border-color: rgba(255, 145, 56, 0.45);
 }
 
 .controls-hint {
@@ -91,15 +120,21 @@ canvas {
 
 .controls-hint kbd {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
+  font-size: 0.92em;
   color: var(--text);
-  background: rgba(255, 148, 72, 0.14);
-  border: 1px solid rgba(255, 148, 72, 0.35);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 4px;
   padding: 1px 5px;
 }
 
 .controls-hint .sep {
-  opacity: 0.5;
-  margin: 0 3px;
+  opacity: 0.45;
+  margin: 0 2px;
+}
+
+@media (max-width: 640px) {
+  .controls-hint {
+    display: none;
+  }
 }
