@@ -53,9 +53,9 @@
       </div>
       <div class="victory-overlay hidden" id="victoryOverlay">
         <div class="victory-card">
-          <div class="victory-eyebrow">LEVEL 1 COMPLETE</div>
+          <div class="victory-eyebrow" id="victoryEyebrow">LEVEL 1 COMPLETE</div>
           <h2 class="victory-title">VICTORY!</h2>
-          <p class="victory-sub">All 3 linked furnaces heated into the safe zone.</p>
+          <p class="victory-sub" id="victorySub">All 3 linked furnaces heated into the safe zone.</p>
           <div class="victory-stats">
             <div class="stat">
               <span class="stat-label">TIME</span>
@@ -66,7 +66,10 @@
               <span class="stat-value" id="victoryActions">0</span>
             </div>
           </div>
-          <button class="victory-btn" id="levelReset" type="button">PLAY AGAIN</button>
+          <div class="victory-actions">
+            <button class="victory-btn" id="nextLevelBtn" type="button">NEXT LEVEL</button>
+            <button class="victory-btn secondary" id="levelReset" type="button">PLAY AGAIN</button>
+          </div>
         </div>
       </div>
     </div>

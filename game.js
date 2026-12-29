@@ -14,8 +14,11 @@
   const levelGoal = document.getElementById("levelGoal");
   const levelProgressFill = document.getElementById("levelProgressFill");
   const victoryOverlay = document.getElementById("victoryOverlay");
+  const victoryEyebrow = document.getElementById("victoryEyebrow");
+  const victorySub = document.getElementById("victorySub");
   const victoryTime = document.getElementById("victoryTime");
   const victoryActions = document.getElementById("victoryActions");
+  const nextLevelBtn = document.getElementById("nextLevelBtn");
   const levelReset = document.getElementById("levelReset");
 
   // Fixed logical world coordinates (16:9 single-screen layout)
@@ -176,8 +179,17 @@
   let levelTime = 0;
   let gravityBanner = 0;
   let levelComplete = false;
+  let currentLevel = 1;
 
-  levelReset.addEventListener("click", () => {
+  // Cross-linked furnace nodes used in Level 2 (each bellows heats its main node + a linked partner)
+  const LEVEL_2_LINKS = [
+    [0, 1], // FORGE <-> CRUCIBLE
+    [1, 2], // CRUCIBLE <-> SLAG
+    [2, 0], // SLAG <-> FORGE
+  ];
+
+  function loadLevel(lvl) {
+    currentLevel = lvl;
     levelComplete = false;
     pressure = 0;
     actionCount = 0;
@@ -188,15 +200,40 @@
     visualGravityAngle = 0;
     gravityArrow.textContent = GRAVITY_ARROWS[0];
     gravityLabel.textContent = "0/5";
-    furnaces[0].temp = 520;
-    furnaces[1].temp = 610;
-    furnaces[2].temp = 480;
     levelBanner.classList.remove("complete");
-    levelTag.textContent = "LEVEL 1";
-    levelGoal.textContent = "Heat all 3 linked furnaces to the green zone (0/3)";
     levelProgressFill.style.width = "0%";
     victoryOverlay.classList.add("hidden");
-  });
+
+    if (lvl === 1) {
+      furnaces[0].temp = 520;
+      furnaces[1].temp = 610;
+      furnaces[2].temp = 480;
+      slagCrusts.length = 0;
+      slagCrusts.push(
+        { x: 656, y: WORLD.floorY - 40, w: 46, h: 40, pulsePhase: 0, warned: false },
+        { x: 892, y: WORLD.floorY - 46, w: 54, h: 46, pulsePhase: 1.7, warned: false },
+        { x: 1094, y: WORLD.floorY - 38, w: 44, h: 38, pulsePhase: 3.2, warned: false }
+      );
+      levelTag.textContent = "LEVEL 1";
+      levelGoal.textContent = "Heat all 3 linked furnaces to the green zone (0/3)";
+    } else {
+      furnaces[0].temp = 420;
+      furnaces[1].temp = 500;
+      furnaces[2].temp = 390;
+      slagCrusts.length = 0;
+      slagCrusts.push(
+        { x: 632, y: WORLD.floorY - 44, w: 46, h: 44, pulsePhase: 0.2, warned: false },
+        { x: 874, y: WORLD.floorY - 50, w: 52, h: 50, pulsePhase: 1.4, warned: false },
+        { x: 1084, y: WORLD.floorY - 46, w: 48, h: 46, pulsePhase: 2.6, warned: false },
+        { x: 1206, y: WORLD.floorY - 42, w: 42, h: 42, pulsePhase: 3.8, warned: false }
+      );
+      levelTag.textContent = "LEVEL 2";
+      levelGoal.textContent = "Cross-linked nodes! Balance all 3 furnaces in the green zone (0/3)";
+    }
+  }
+
+  levelReset.addEventListener("click", () => loadLevel(currentLevel));
+  nextLevelBtn.addEventListener("click", () => loadLevel(currentLevel === 1 ? 2 : 1));
 
   // Multiple furnace objects, each with its own temperature system (320°C - 1200°C)
   const furnaces = [
@@ -340,11 +377,12 @@
     }
     gravityLabel.textContent = `${actionCount}/5`;
 
-    // Heat up the connected furnace directly (+165°C) with a small splash to others
+    // Heat up the connected furnace directly; in Level 2 also transfer heat to its cross-linked node
     const targetFurnace = furnaces[b.furnaceIndex];
+    const mainBoost = currentLevel === 2 ? 135 : 165;
     if (targetFurnace) {
       const prevTemp = targetFurnace.temp;
-      targetFurnace.temp = Math.min(targetFurnace.maxTemp, targetFurnace.temp + 165);
+      targetFurnace.temp = Math.min(targetFurnace.maxTemp, targetFurnace.temp + mainBoost);
       targetFurnace.flash = 1;
       const gained = Math.round(targetFurnace.temp - prevTemp);
       heatPopups.push({
@@ -356,9 +394,26 @@
         maxLife: 0.95,
       });
     }
-    for (let i = 0; i < furnaces.length; i++) {
-      if (i !== b.furnaceIndex) {
-        furnaces[i].temp = Math.min(furnaces[i].maxTemp, furnaces[i].temp + 22);
+    if (currentLevel === 2) {
+      const pair = LEVEL_2_LINKS.find(([a]) => a === b.furnaceIndex);
+      if (pair) {
+        const linked = furnaces[pair[1]];
+        linked.temp = Math.min(linked.maxTemp, linked.temp + 85);
+        linked.flash = 0.7;
+        heatPopups.push({
+          x: linked.cx,
+          y: WORLD.floorY - linked.height - 34,
+          text: "+85°C",
+          color: "#ffb15e",
+          life: 0,
+          maxLife: 0.85,
+        });
+      }
+    } else {
+      for (let i = 0; i < furnaces.length; i++) {
+        if (i !== b.furnaceIndex) {
+          furnaces[i].temp = Math.min(furnaces[i].maxTemp, furnaces[i].temp + 22);
+        }
       }
     }
 
@@ -487,15 +542,17 @@
     visualGravityAngle += (targetGravityAngle - visualGravityAngle) * Math.min(1, dt * 6.5);
     gravityBanner = Math.max(0, gravityBanner - dt);
 
-    // Calm beginner-friendly cooling curve (slower so players can learn comfortably)
+    // Cooling curve (slightly faster in Level 2 for extra challenge)
+    const baseCool = currentLevel === 2 ? 14 : 10;
+    const coolMult = currentLevel === 2 ? 0.032 : 0.025;
     for (const f of furnaces) {
       const aboveMin = f.temp - f.minTemp;
-      const coolRate = 10 + aboveMin * 0.025;
+      const coolRate = baseCool + aboveMin * coolMult;
       f.temp = Math.max(f.minTemp, f.temp - dt * coolRate);
       f.flash = Math.max(0, (f.flash || 0) - dt * 3.0);
     }
 
-    // Track Level 1 objective: warm all 3 linked furnaces into the green safe range
+    // Track current level objective: warm all 3 linked furnaces into the green safe range
     if (!levelComplete) {
       levelTime += dt;
       const inSafeCount = furnaces.filter(
@@ -507,13 +564,22 @@
       if (inSafeCount === furnaces.length) {
         levelComplete = true;
         levelBanner.classList.add("complete");
-        levelTag.textContent = "LEVEL 1 COMPLETE";
+        levelTag.textContent = `LEVEL ${currentLevel} COMPLETE`;
         levelGoal.textContent = "All 3 linked furnaces heated into the safe zone!";
+        victoryEyebrow.textContent = `LEVEL ${currentLevel} COMPLETE`;
+        victorySub.textContent =
+          currentLevel === 1
+            ? "Ready for cross-linked furnace nodes and extra slag crusts?"
+            : "Mastered the cross-linked foundry puzzle!";
+        nextLevelBtn.textContent = currentLevel === 1 ? "NEXT LEVEL" : "LEVEL 1";
         victoryTime.textContent = `${levelTime.toFixed(1)}s`;
         victoryActions.textContent = `${totalActions}`;
         victoryOverlay.classList.remove("hidden");
       } else {
-        levelGoal.textContent = `Heat all 3 linked furnaces to the green zone (${inSafeCount}/3)`;
+        levelGoal.textContent =
+          currentLevel === 1
+            ? `Heat all 3 linked furnaces to the green zone (${inSafeCount}/3)`
+            : `Cross-linked nodes! Balance all 3 furnaces in the green zone (${inSafeCount}/3)`;
       }
     }
 
@@ -902,6 +968,23 @@
     drawWorkbench(72, WORLD.floorY);
     drawAnvil(355, WORLD.floorY);
     drawIngotStack(520, WORLD.floorY);
+
+    // In Level 2, draw subtle dashed cross-link conduits between connected furnace nodes
+    if (currentLevel === 2) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 168, 76, 0.5)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 6]);
+      for (const [a, b] of LEVEL_2_LINKS) {
+        const fa = furnaces[a];
+        const fb = furnaces[b];
+        ctx.beginPath();
+        ctx.moveTo(fa.cx, WORLD.floorY - fa.height + 16);
+        ctx.lineTo(fb.cx, WORLD.floorY - fb.height + 16);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     // Furnace area props: multiple furnaces first, then air bladder / slag bellows mechanisms
     for (const f of furnaces) {
