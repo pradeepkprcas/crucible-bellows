@@ -2,6 +2,8 @@
   const canvas = document.getElementById("game");
   const ctx = canvas.getContext("2d");
   const zoneBadge = document.getElementById("zoneBadge");
+  const tempBadge = document.getElementById("tempBadge");
+  const tempValue = document.getElementById("tempValue");
   const pressureBadge = document.getElementById("pressureBadge");
   const pressureFill = document.getElementById("pressureFill");
   const pressureValue = document.getElementById("pressureValue");
@@ -471,12 +473,20 @@
     // Cool furnace slowly toward baseline
     furnaceHeat = Math.max(0.32, furnaceHeat - dt * 0.045);
 
-    // Slowly bleed pressure and update HUD
+    // Slowly bleed pressure and update HUD (temperature + pressure)
     pressure = Math.max(0, pressure - dt * 6.5);
     const pct = Math.round(pressure);
     pressureFill.style.width = `${pct}%`;
     pressureValue.textContent = `${pct}%`;
     pressureBadge.classList.toggle("high", pct >= 75);
+
+    const avgTemp = Math.round(
+      furnaces.reduce((sum, f) => sum + f.temp, 0) / furnaces.length
+    );
+    tempValue.textContent = `${avgTemp}°C`;
+    tempBadge.classList.toggle("safe", avgTemp >= SAFE_TEMP_MIN && avgTemp <= SAFE_TEMP_MAX);
+    tempBadge.classList.toggle("hot", avgTemp > SAFE_TEMP_MAX);
+    tempBadge.classList.toggle("cold", avgTemp <= 420);
 
     // Update air bladders & slag bellows mechanisms
     const playerCx = player.x + player.w / 2;
