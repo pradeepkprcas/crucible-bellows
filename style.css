@@ -111,6 +111,48 @@ canvas {
   border-color: rgba(255, 145, 56, 0.45);
 }
 
+.pressure-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #ffd1a3;
+  border-color: rgba(255, 140, 56, 0.35);
+}
+
+.pressure-label {
+  font-weight: 700;
+  font-size: 0.9em;
+}
+
+.pressure-track {
+  width: clamp(58px, 8vw, 112px);
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.pressure-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ff7a29, #ffc44d);
+  transition: width 0.08s linear, background 0.2s ease;
+}
+
+.pressure-badge.high .pressure-fill {
+  background: linear-gradient(90deg, #ff9d2e, #ff4d2e);
+}
+
+.pressure-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  min-width: 3.2em;
+  text-align: right;
+  color: var(--text);
+}
+
 .controls-hint {
   color: var(--muted);
   display: inline-flex;

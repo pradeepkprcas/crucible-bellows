@@ -2,6 +2,9 @@
   const canvas = document.getElementById("game");
   const ctx = canvas.getContext("2d");
   const zoneBadge = document.getElementById("zoneBadge");
+  const pressureBadge = document.getElementById("pressureBadge");
+  const pressureFill = document.getElementById("pressureFill");
+  const pressureValue = document.getElementById("pressureValue");
 
   // Fixed logical world coordinates (16:9 single-screen layout)
   const WORLD = {
@@ -77,6 +80,7 @@
   let jumpBuffer = 0;
   let currentZone = "factory";
   let furnaceHeat = 0.55; // Driven by pumping the air bladders
+  let pressure = 0; // 0..100 overall bellows pressure level
 
   // Interactive air bladder objects connected to molten-slag bellows mechanisms
   const bladders = [
@@ -162,6 +166,7 @@
     b.inflation = 0.25;
     b.pulse = 0.01;
     furnaceHeat = Math.min(1, furnaceHeat + 0.16);
+    pressure = Math.min(100, pressure + 14);
 
     // Spawn air puff at nozzle
     const dir = b.targetX >= b.nozzleX ? 1 : -1;
@@ -283,6 +288,13 @@
   function update(dt, time) {
     // Cool furnace slowly toward baseline
     furnaceHeat = Math.max(0.32, furnaceHeat - dt * 0.045);
+
+    // Slowly bleed pressure and update HUD
+    pressure = Math.max(0, pressure - dt * 6.5);
+    const pct = Math.round(pressure);
+    pressureFill.style.width = `${pct}%`;
+    pressureValue.textContent = `${pct}%`;
+    pressureBadge.classList.toggle("high", pct >= 75);
 
     // Update air bladders & slag bellows mechanisms
     const playerCx = player.x + player.w / 2;
