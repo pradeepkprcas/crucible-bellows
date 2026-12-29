@@ -5,6 +5,8 @@
   const pressureBadge = document.getElementById("pressureBadge");
   const pressureFill = document.getElementById("pressureFill");
   const pressureValue = document.getElementById("pressureValue");
+  const gravityArrow = document.getElementById("gravityArrow");
+  const gravityLabel = document.getElementById("gravityLabel");
 
   // Fixed logical world coordinates (16:9 single-screen layout)
   const WORLD = {
@@ -137,6 +139,14 @@
   let furnaceHeat = 0.55; // Driven by pumping the air bladders
   let pressure = 0; // 0..100 overall bellows pressure level
 
+  // Gravity rotation system: rotates 90° clockwise after every 5th action
+  const GRAVITY_ARROWS = ["↓", "←", "↑", "→"];
+  let gravityStep = 0; // 0: down, 1: left, 2: up, 3: right
+  let targetGravityAngle = 0;
+  let visualGravityAngle = 0;
+  let actionCount = 0;
+  let gravityBanner = 0;
+
   // Multiple furnace objects, each with its own temperature system (320°C - 1200°C)
   const furnaces = [
     {
@@ -266,6 +276,17 @@
     b.pulse = 0.01;
     furnaceHeat = Math.min(1, furnaceHeat + 0.14);
     pressure = Math.min(100, pressure + 14);
+
+    // Count action and rotate gravity 90° clockwise after every 5th action
+    actionCount += 1;
+    if (actionCount >= 5) {
+      actionCount = 0;
+      gravityStep = (gravityStep + 1) % 4;
+      targetGravityAngle += Math.PI / 2;
+      gravityBanner = 1.4;
+      gravityArrow.textContent = GRAVITY_ARROWS[gravityStep];
+    }
+    gravityLabel.textContent = `${actionCount}/5`;
 
     // Heat up the connected furnace directly (+165°C) with a small splash to others
     const targetFurnace = furnaces[b.furnaceIndex];
@@ -410,6 +431,10 @@
   });
 
   function update(dt, time) {
+    // Smoothly interpolate visual gravity rotation angle
+    visualGravityAngle += (targetGravityAngle - visualGravityAngle) * Math.min(1, dt * 6.5);
+    gravityBanner = Math.max(0, gravityBanner - dt);
+
     // Cool each furnace over time (faster when hotter) and clamp at minTemp so it never freezes
     for (const f of furnaces) {
       const aboveMin = f.temp - f.minTemp;
@@ -1440,9 +1465,18 @@
 
     update(dt, time);
 
-    // Render scaled cleanly to the current canvas resolution
+    // Render scaled cleanly to the current canvas resolution with smooth gravity rotation
     ctx.save();
+    ctx.fillStyle = "#0c0d10";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
     ctx.scale(canvas.width / WORLD.width, canvas.height / WORLD.height);
+    if (Math.abs(targetGravityAngle - visualGravityAngle) > 0.001 || (gravityStep % 4) !== 0) {
+      ctx.translate(WORLD.width / 2, WORLD.height / 2);
+      ctx.rotate(visualGravityAngle);
+      ctx.translate(-WORLD.width / 2, -WORLD.height / 2);
+    }
+
     drawScene(time);
     drawEmbers();
 
@@ -1459,6 +1493,24 @@
 
     drawPlayer(time);
     ctx.restore();
+
+    // Subtle upright banner when gravity rotates
+    if (gravityBanner > 0.02) {
+      ctx.save();
+      ctx.scale(canvas.width / WORLD.width, canvas.height / WORLD.height);
+      const alpha = Math.min(1, gravityBanner);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = "rgba(18, 16, 28, 0.86)";
+      roundRect(WORLD.width / 2 - 128, 86, 256, 36, 999);
+      ctx.strokeStyle = "#a78bfa";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = "#e9d5ff";
+      ctx.font = "700 13px 'Segoe UI', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`GRAVITY ROTATED 90°  ${GRAVITY_ARROWS[gravityStep]}`, WORLD.width / 2, 109);
+      ctx.restore();
+    }
 
     requestAnimationFrame(loop);
   }

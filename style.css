@@ -153,6 +153,27 @@ canvas {
   color: var(--text);
 }
 
+.gravity-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #c8b6ff;
+  border-color: rgba(167, 139, 250, 0.42);
+  font-weight: 700;
+}
+
+.gravity-arrow {
+  display: inline-block;
+  font-size: 1.15em;
+  line-height: 1;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gravity-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text);
+}
+
 .controls-hint {
   color: var(--muted);
   display: inline-flex;
