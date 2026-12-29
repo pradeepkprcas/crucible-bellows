@@ -9,6 +9,10 @@
   const pressureValue = document.getElementById("pressureValue");
   const gravityArrow = document.getElementById("gravityArrow");
   const gravityLabel = document.getElementById("gravityLabel");
+  const levelBanner = document.getElementById("levelBanner");
+  const levelTag = document.getElementById("levelTag");
+  const levelGoal = document.getElementById("levelGoal");
+  const levelReset = document.getElementById("levelReset");
 
   // Fixed logical world coordinates (16:9 single-screen layout)
   const WORLD = {
@@ -165,6 +169,25 @@
   let visualGravityAngle = 0;
   let actionCount = 0;
   let gravityBanner = 0;
+  let levelComplete = false;
+
+  levelReset.addEventListener("click", () => {
+    levelComplete = false;
+    pressure = 0;
+    actionCount = 0;
+    gravityStep = 0;
+    targetGravityAngle = 0;
+    visualGravityAngle = 0;
+    gravityArrow.textContent = GRAVITY_ARROWS[0];
+    gravityLabel.textContent = "0/5";
+    furnaces[0].temp = 520;
+    furnaces[1].temp = 610;
+    furnaces[2].temp = 480;
+    levelBanner.classList.remove("complete");
+    levelTag.textContent = "LEVEL 1";
+    levelGoal.textContent = "Click a bellows to warm all 3 furnaces to the green zone (0/3)";
+    levelReset.classList.add("hidden");
+  });
 
   // Multiple furnace objects, each with its own temperature system (320°C - 1200°C)
   const furnaces = [
@@ -454,12 +477,28 @@
     visualGravityAngle += (targetGravityAngle - visualGravityAngle) * Math.min(1, dt * 6.5);
     gravityBanner = Math.max(0, gravityBanner - dt);
 
-    // Cool each furnace over time (faster when hotter) and clamp at minTemp so it never freezes
+    // Calm beginner-friendly cooling curve (slower so players can learn comfortably)
     for (const f of furnaces) {
       const aboveMin = f.temp - f.minTemp;
-      const coolRate = 18 + aboveMin * 0.045;
+      const coolRate = 10 + aboveMin * 0.025;
       f.temp = Math.max(f.minTemp, f.temp - dt * coolRate);
       f.flash = Math.max(0, (f.flash || 0) - dt * 3.0);
+    }
+
+    // Track Level 1 objective: warm all 3 furnaces into the green safe range
+    if (!levelComplete) {
+      const inSafeCount = furnaces.filter(
+        (f) => f.temp >= SAFE_TEMP_MIN && f.temp <= SAFE_TEMP_MAX
+      ).length;
+      if (inSafeCount === furnaces.length) {
+        levelComplete = true;
+        levelBanner.classList.add("complete");
+        levelTag.textContent = "LEVEL 1 COMPLETE";
+        levelGoal.textContent = "All 3 furnaces balanced in the green zone!";
+        levelReset.classList.remove("hidden");
+      } else {
+        levelGoal.textContent = `Click a bellows to warm all 3 furnaces to the green zone (${inSafeCount}/3)`;
+      }
     }
 
     // Floating heat popups
