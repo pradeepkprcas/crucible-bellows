@@ -29,6 +29,13 @@
   window.addEventListener("resize", resizeCanvas);
   resizeCanvas();
 
+  // Cooling slag crust obstacles placed around the furnace area
+  const slagCrusts = [
+    { x: 656, y: WORLD.floorY - 40, w: 46, h: 40, pulsePhase: 0, warned: false },
+    { x: 892, y: WORLD.floorY - 46, w: 54, h: 46, pulsePhase: 1.7, warned: false },
+    { x: 1094, y: WORLD.floorY - 38, w: 44, h: 38, pulsePhase: 3.2, warned: false },
+  ];
+
   // Elevated iron catwalks / platforms
   const platforms = [
     { x: 96, y: 452, w: 280, h: 18 },
@@ -477,7 +484,7 @@
       if (player.vy < 0) player.vy = 0;
     }
 
-    // One-way platform collisions
+    // One-way platform & slag crust top collisions
     const wasGrounded = player.grounded;
     player.grounded = false;
     const bottom = player.y + player.h;
@@ -491,6 +498,32 @@
           player.grounded = true;
           break;
         }
+      }
+    }
+
+    // Slag crust obstacle collisions (blocks ground paths; player can jump over)
+    for (const c of slagCrusts) {
+      const playerCxNow = player.x + player.w / 2;
+      const crustCx = c.x + c.w / 2;
+      c.warned = Math.abs(playerCxNow - crustCx) < 95 && Math.abs(player.y + player.h - WORLD.floorY) < 90;
+
+      const overlapsX = player.x + player.w > c.x + 4 && player.x < c.x + c.w - 4;
+      const overlapsY = player.y + player.h > c.y + 6 && player.y < c.y + c.h;
+
+      if (overlapsX && prevBottom <= c.y + 10 && player.vy >= 0 && player.y + player.h >= c.y) {
+        // Land on top of crust
+        player.y = c.y - player.h;
+        player.vy = 0;
+        player.grounded = true;
+      } else if (overlapsX && overlapsY) {
+        // Block horizontal path
+        if (playerCxNow < crustCx) {
+          player.x = c.x - player.w + 4;
+        } else {
+          player.x = c.x + c.w - 4;
+        }
+        player.vx = 0;
+        pointer.targetX = null;
       }
     }
 
@@ -653,6 +686,11 @@
       drawAirBladder(b, time);
     }
 
+    // Cooling slag crust obstacles around the furnace floor
+    for (const c of slagCrusts) {
+      drawSlagCrust(c, time);
+    }
+
     // Elevated iron catwalks on the Factory Floor
     for (const p of platforms) {
       ctx.fillStyle = "#1d222b";
@@ -719,6 +757,66 @@
       ctx.closePath();
       ctx.fill();
     }
+    ctx.restore();
+  }
+
+  function drawSlagCrust(c, time) {
+    const pulse = 0.55 + Math.sin(time * 4.2 + c.pulsePhase) * 0.45;
+    const cx = c.x + c.w / 2;
+
+    // Ground heat glow underneath crust
+    const g = ctx.createRadialGradient(cx, c.y + c.h, 4, cx, c.y + c.h - 6, c.w * 0.95);
+    g.addColorStop(0, `rgba(255, 92, 24, ${0.28 + pulse * 0.2})`);
+    g.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(c.x - 24, c.y - 16, c.w + 48, c.h + 26);
+
+    // Jagged dark cooled basalt crust silhouette
+    ctx.fillStyle = "#1e191a";
+    ctx.beginPath();
+    ctx.moveTo(c.x, c.y + c.h);
+    ctx.lineTo(c.x + c.w * 0.14, c.y + c.h * 0.36);
+    ctx.lineTo(c.x + c.w * 0.34, c.y + c.h * 0.08);
+    ctx.lineTo(c.x + c.w * 0.58, c.y + c.h * 0.26);
+    ctx.lineTo(c.x + c.w * 0.78, c.y);
+    ctx.lineTo(c.x + c.w * 0.94, c.y + c.h * 0.42);
+    ctx.lineTo(c.x + c.w, c.y + c.h);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle rocky highlight edge
+    ctx.strokeStyle = c.warned ? `rgba(255, 160, 64, ${0.65 + pulse * 0.35})` : "#403231";
+    ctx.lineWidth = c.warned ? 2.2 : 1.5;
+    ctx.stroke();
+
+    // Glowing molten fissure cracks inside the crust
+    ctx.strokeStyle = `rgba(255, ${100 + Math.round(pulse * 85)}, 28, ${0.65 + pulse * 0.35})`;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(c.x + c.w * 0.22, c.y + c.h - 4);
+    ctx.lineTo(c.x + c.w * 0.38, c.y + c.h * 0.52);
+    ctx.lineTo(c.x + c.w * 0.34, c.y + c.h * 0.22);
+    ctx.moveTo(c.x + c.w * 0.58, c.y + c.h - 4);
+    ctx.lineTo(c.x + c.w * 0.68, c.y + c.h * 0.46);
+    ctx.lineTo(c.x + c.w * 0.77, c.y + c.h * 0.14);
+    ctx.stroke();
+
+    // Warning triangle marker when player approaches or faint beacon pulse
+    const wy = c.y - 16 - Math.sin(time * 5 + c.pulsePhase) * 2.5;
+    const wAlpha = c.warned ? 0.95 : 0.4 + pulse * 0.35;
+    ctx.save();
+    ctx.globalAlpha = wAlpha;
+    ctx.fillStyle = c.warned ? "#ff5c38" : "#ffb020";
+    ctx.beginPath();
+    ctx.moveTo(cx, wy - 9);
+    ctx.lineTo(cx + 8, wy + 5);
+    ctx.lineTo(cx - 8, wy + 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#161211";
+    ctx.font = "900 10px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("!", cx, wy + 3);
     ctx.restore();
   }
 
